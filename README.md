@@ -1,13 +1,16 @@
 # 扫码上传（拍照 / 相册 / 文件 → 腾讯云 COS）
 
 手机扫二维码打开一个网页，直接**拍照**或从**相册 / 文件**中选择，文件由浏览器直传到腾讯云 COS 保存。
-网页（index.html）由同一个腾讯云 SCF 云函数在 **GET /** 时直接返回（配置从云函数环境变量注入，
-国内访问稳定，不需要 GitHub Pages）；云函数也负责签发上传地址（SecretKey 永远不出现在前端）。
-GitHub Pages 仅作为备用入口保留。
+网页是纯静态单文件（`index.html`，推荐托管在腾讯云 **EdgeOne Pages**：免费、国内可直连、免备案；
+GitHub Pages 可作备用），腾讯云 SCF 云函数负责签发上传地址（SecretKey 永远不出现在前端）。
+
+> 注意：不要把 SCF 函数 URL 直接当网页地址用。腾讯云对默认域名有合规限制，从中国大陆访问
+> `*.tencentscf.com` 返回的 html 会被强制加上 `Content-Disposition: attachment`，浏览器只会下载、
+> 不会渲染页面（绑定了已备案自定义域名才不受此限制）。
 
 ```
-手机扫码 → 腾讯云 SCF 函数 URL（GET / 返回 index.html 网页）
-              │  ① POST /  （同一个函数 URL，要一个上传地址）
+手机扫码 → 静态网页（EdgeOne Pages / GitHub Pages 上的 index.html）
+              │  ① POST /  （函数 URL，要一个上传地址）
               ▼
       腾讯云 SCF 云函数 (server/scf-sign/index.js)   ← 只有它持有 COS SecretKey
               │  ② 返回 10 分钟有效的 COS 预签名 PUT URL
@@ -15,10 +18,8 @@ GitHub Pages 仅作为备用入口保留。
 浏览器 ──③ PUT 文件──▶ 腾讯云 COS  （对象路径：uploads/YYYYMMDD/HHmmss-随机串.ext）
 ```
 
-> **推荐访问地址**：直接用 SCF 函数 URL 打开网页（如 `https://xxxxxx.ap-guangzhou.tencentscf.com`），
-> 二维码也指向它。因为网页和签名接口同源，且域名在国内，稳定性比 GitHub Pages 好很多。
-> 提醒：网页从函数 URL 域名打开后，浏览器的 Origin 变成了函数 URL 的 Origin，
-> 所以 COS 的 CORS 来源里必须同时加上函数 URL 的 Origin（见下文）。
+云函数也支持 `GET /` 返回 `index.html`（配置从环境变量注入），但仅在该函数绑定已备案自定义域名时
+才能被浏览器正常渲染；用默认域名时请使用 EdgeOne Pages / GitHub Pages 托管页面。
 
 ## 目录结构
 
@@ -77,7 +78,7 @@ COS 控制台 → 进入存储桶 → **安全管理 → 跨域访问 CORS 设�
 
 | 配置项 | 值 |
 | --- | --- |
-| 来源 Origin | 填多个来源：`https://<你的GitHub用户名>.github.io`、你的函数 URL 的 Origin（如 `https://xxxxxx.ap-guangzhou.tencentscf.com`）、可选 `http://localhost:8787` 方便本地联调。多个来源如何填写以控制台为准（一般一行一个或按控制台提示添加多条规则） |
+| 来源 Origin | 填页面实际访问的域名 Origin：EdgeOne Pages 默认域名（如 `https://<项目名>.edgeone.app`）、GitHub Pages（`https://<你的GitHub用户名>.github.io`）、可选 `http://localhost:8787` 本地联调 |
 | 操作 Methods | `PUT`, `POST`, `GET`, `HEAD` |
 | Allow-Headers | `*`（或填 `content-type`） |
 | Expose-Headers | `ETag`, `x-cos-request-id` |
@@ -129,8 +130,7 @@ COS 控制台 → 进入存储桶 → **安全管理 → 跨域访问 CORS 设�
 4. 在「函数 URL」（或「触发器 → 函数 URL」）开启**公网访问**，拿到形如
    `https://xxxxxx.ap-guangzhou.tencentscf.com` 的地址。
    （如果没有「函数 URL」入口，创建一个 API 网关 HTTP 触发器也可以，本函数兼容其事件格式。）
-   用浏览器直接打开这个地址就是上传页面（云函数代码包里需要带 `index.html`，用自动部署会一起打包；
-   手动粘贴代码的方式不包含网页文件，只有签名接口）。
+   （提示：默认域名打开 html 会被强制下载，网页请用下面的 EdgeOne Pages 或 GitHub Pages 托管。）
 
 **自测函数**：
 
@@ -160,9 +160,22 @@ curl -X PUT -H 'Content-Type: image/jpeg' --data-binary @test.jpg '<上面返回
 
 成功后到 COS 控制台 → 存储桶 → 文件列表 → `uploads/` 下即可看到文件。
 
-### 3. 部署网页到 GitHub Pages（备用入口，可跳过）
+### 3. 部署网页
 
-> 推荐直接把 SCF 函数 URL 当网页地址用（见上文），国内访问更稳定；这一步仅用于保留一个备用入口。
+#### 3A. 推荐：腾讯云 EdgeOne Pages（免费、国内稳定、免备案）
+
+1. 打开 [EdgeOne Pages 控制台](https://console.cloud.tencent.com/edgeone/pages) → **创建项目** → **导入 Git 仓库** →
+   授权并选择本仓库（`lyjlxw9492/scan-upload`）。
+2. 构建设置：
+   - 构建命令：`npm run build:pages`
+   - 输出目录：`dist`
+   - 环境变量：`SIGN_API_URL` = 你的 SCF 函数 URL（即前面网页构造函数 URL），可选 `PASSCODE`、`MAX_FILE_SIZE_MB`
+3. 加速区域选「全球（不含中国大陆）」即可用默认域名 `https://<项目名>.edgeone.app` 直接访问（国内可直连、免备案）；
+   以后若想让流量走中国大陆节点再考虑备案 + 自定义域名。
+4. 把该默认域名的 Origin（`https://<项目名>.edgeone.app`）加进 COS 的 CORS 来源（见下一步），否则上传会被浏览器拦截。
+5. 之后 push 到 `main`，EdgeOne Pages 会自动重新构建发布。
+
+#### 3B. 备用：GitHub Pages
 
 1. 修改 [index.html](index.html) 顶部的配置（在文件靠下的 `<script>window.CONFIG = {...}</script>` 处）：
 
@@ -295,9 +308,9 @@ node scripts/deploy-scf.js
 | 提示"上传口令错误" | `index.html` 的 `PASSCODE` 与云函数环境变量 `UPLOAD_PASSCODE` 不一致 |
 | 提示缺少环境变量 | 回到 SCF 控制台补齐 `COS_SECRET_ID` 等环境变量并保存 |
 | 文件传上去了去哪找 | COS 控制台 → 存储桶 → 文件列表 → `uploads/日期/` |
-| 国内 GitHub Pages 偶尔打不开 | 直接用 SCF 函数 URL 打开网页（函数会返回 `index.html`，配置自动注入），二维码也换成函数 URL |
-| 函数 URL 打开是空白 / 下载了 html 文件 | 确认部署用的是 `scripts/deploy-scf.js`（代码包包含 `index.html`）；响应头已设置 `Content-Disposition: inline` |
-| 用函数 URL 打开页面后上传报 CORS / 403 | COS 的 CORS 来源里缺少函数 URL 的 Origin，到 COS 控制台把它加上 |
+| 国内 GitHub Pages 偶尔打不开 | 用腾讯云 EdgeOne Pages 托管网页（见 3A），默认域名国内可直连 |
+| 函数 URL 打开是下载了 html 文件 | 正常现象：默认域名强制 `Content-Disposition: attachment`，请用 EdgeOne Pages / GitHub Pages 打开网页 |
+| 用 EdgeOne Pages 打开页面后上传报 CORS / 403 | COS 的 CORS 来源里缺少 EdgeOne 默认域名的 Origin（`https://<项目名>.edgeone.app`），到 COS 控制台把它加上 |
 
 ## 安全说明
 

@@ -3,9 +3,10 @@
 这份指南面向第一次用腾讯云 / GitHub 的同学。全程只需要在浏览器里点点点，
 预计 **20~30 分钟** 一次性配置完成；之后每次改代码 push 到 GitHub 就会自动上线。
 
-> 原理一句话：上传网页由腾讯云 SCF 云函数直接提供（打开函数 URL 就是网页，国内访问稳定），
-> 文件存腾讯云 COS，上传签名也由同一个云函数完成；GitHub Actions 会在你 push 代码时自动更新。
-> GitHub Pages 只是备用入口，可以不配。
+> 原理一句话：网页托管在腾讯云 EdgeOne Pages（免费、国内可直连；也可以放 GitHub Pages 备用），
+> 文件存腾讯云 COS，中间的「上传签名」由腾讯云 SCF 云函数完成；
+> GitHub Actions 会在你 push 代码时自动把网页和云函数更新到最新。
+> 注意：SCF 函数 URL 默认域名打开 html 会被强制下载（腾讯云合规限制），不能直接当网页地址。
 
 ## 0. 先看：你需要准备的「信息清单」
 
@@ -191,25 +192,32 @@
    左上角地域切到你的 `COS_REGION` 所在地域 → 找到 **`scan-upload-sign`** 函数点进去 →
    在函数详情页找到 **「函数 URL」** → 点 **开启公网访问** → 复制生成的地址
    `https://xxxxxx.ap-guangzhou.tencentscf.com` → 这就是信息 **#6**。
-   **这个地址本身就是上传网页**：用浏览器打开它应看到「拍照 / 上传」页面（如果变成下载 html 文件或空白，
-   说明云函数部署的还是旧代码，重新 Run 一次 Deploy SCF）。
+   注意：这个地址是**签名接口**，不是网页地址（浏览器直接打开 html 会被强制下载，属于腾讯云默认域名的合规限制）。
 4. 回到 GitHub 仓库 → **Settings → Secrets and variables → Actions → Variables** →
    **New repository variable** → Name `SIGN_API_URL`，Value 粘贴刚才复制的函数 URL。
 
 ---
 
-## 第 7 步：验收
+## 第 7 步：部署网页并验收
 
-1. 浏览器直接打开函数 URL（信息 #6，如 `https://xxxxxx.ap-guangzhou.tencentscf.com`）：
-   - 应看到「拍照 / 上传」页面，且**没有**黄色警告条
-   - （可选备用入口）仓库 **Actions → 左侧 Deploy Pages → Run workflow** → 等变绿后，
-     `https://<你的GitHub用户名>.github.io/<仓库名>/` 也能打开同一个页面
-2. 先确认 COS 的 CORS 来源里已经加了函数 URL 的 Origin（第 1 步第 5 小步）
-3. 用手机打开函数 URL（或把函数 URL 生成二维码后扫码）：
+**推荐用 EdgeOne Pages（免费，国内可直连，免备案）：**
+
+1. 打开 <https://console.cloud.tencent.com/edgeone/pages> → **创建项目** → **导入 Git 仓库** →
+   授权 GitHub 并选择本仓库，分支选 `main`。
+2. 构建设置：构建命令 `npm run build:pages`，输出目录 `dist`；
+   环境变量里加 `SIGN_API_URL` = 信息 #6 的函数 URL（可选 `PASSCODE`、`MAX_FILE_SIZE_MB`）。
+   加速区域选「全球（不含中国大陆）」即可直接用默认域名。
+3. 部署完成后拿到默认域名 `https://<项目名>.edgeone.app`，用浏览器打开应看到「拍照 / 上传」页面，
+   且**没有**黄色警告条（有的话检查 `SIGN_API_URL` 是否填对并重新部署）。
+4. 回到第 1 步的 COS CORS 规则，把来源 `https://<项目名>.edgeone.app` 加进去。
+5. 用手机打开这个默认域名（或生成二维码后扫码）：
    - 点「拍照」拍一张，或「从相册选择」选一张
    - 页面上显示「已上传」和绿色进度条
-4. 回到 COS 控制台 → 你的存储桶 → 文件列表 → `uploads/日期/`，能看到刚才的文件 → 🎉 完成！
-5. 二维码：把函数 URL 粘到任意二维码生成工具（如草料二维码）生成图片，打印或保存即可。
+6. 回到 COS 控制台 → 你的存储桶 → 文件列表 → `uploads/日期/`，能看到刚才的文件 → 🎉 完成！
+7. 二维码：把第 3 步的默认域名粘到任意二维码生成工具（如草料二维码）生成图片，打印或保存即可。
+
+**备用：GitHub Pages**（国内偶尔打不开）：仓库 **Actions → 左侧 Deploy Pages → Run workflow** → 等变绿后
+用 `https://<你的GitHub用户名>.github.io/<仓库名>/` 访问；用它访问时 COS CORS 里保留 `https://<用户名>.github.io` 来源即可。
 
 ---
 
@@ -232,11 +240,11 @@
 | Actions 里找不到 Deploy SCF / Deploy Pages | `.github/workflows/` 三个文件没上传成功（隐藏文件夹容易漏），用 GitHub Desktop 重新确认后 push |
 | 页面有黄色警告「尚未配置签名服务」 | Variables 里没填 `SIGN_API_URL`，或填完没重新 Run **Deploy Pages** |
 | 提示「上传口令错误」 | `PASSCODE` 和 `UPLOAD_PASSCODE` 必须同时设置且完全一样；不用口令就两个都删掉，再 Run 两个 workflow |
-| 上传显示失败 / 浏览器控制台有 CORS 报错 | COS 的 CORS 来源缺少当前网页的 Origin：用函数 URL 打开页面时要加 `https://xxxxxx.ap-guangzhou.tencentscf.com`；用 GitHub Pages 打开时要加 `https://用户名.github.io`（不带仓库名）。Methods 要有 `PUT`，Allow-Headers 填 `*` |
+| 上传显示失败 / 浏览器控制台有 CORS 报错 | COS 的 CORS 来源缺少当前网页的 Origin：用 EdgeOne Pages 打开页面时要加 `https://项目名.edgeone.app`；用 GitHub Pages 打开时要加 `https://用户名.github.io`（不带仓库名）。Methods 要有 `PUT`，Allow-Headers 填 `*` |
 | 找不到 `scan-upload-sign` 函数 | SCF 控制台左上角地域要切到 `COS_REGION` 对应的地域；或 Deploy SCF 还没成功跑过 |
 | 函数详情里找不到「函数 URL」 | 在函数详情页的「函数管理 / 触发器」区域找「函数 URL」，点开启公网访问 |
-| 手机打不开 `github.io` | 国内网络偶尔不稳定，改用函数 URL 打开页面（二维码也换成函数 URL） |
-| 函数 URL 打开是空白或下载了 html | 云函数部署的不是最新代码（代码包里要有 `index.html`），重新 Run **Deploy SCF** |
+| 手机打不开 `github.io` | 国内网络偶尔不稳定，改用 EdgeOne Pages 的默认域名打开页面（二维码也换成它） |
+| 函数 URL 打开下载了 html | 正常现象：默认域名强制 `Content-Disposition: attachment`，网页请用 EdgeOne Pages / GitHub Pages |
 
 ---
 
