@@ -1,0 +1,16 @@
+{
+  "name": "scan-upload",
+  "version": "1.0.0",
+  "private": true,
+  "description": "扫码进入网页，拍照或上传文件直传腾讯云 COS",
+  "scripts": {
+    "dev": "node dev/mock-server.js",
+    "test": "node --test test/sign.test.js",
+    "build:pages": "node scripts/build-pages.js",
+    "deploy:scf": "node scripts/deploy-scf.js"
+  },
+  "devDependencies": {
+    "cos-nodejs-sdk-v5": "^3.0.0",
+    "tencentcloud-sdk-nodejs-scf": "^4.1.362"
+  }
+}

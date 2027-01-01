@@ -1,0 +1,8 @@
+{
+  "name": "scf-sign",
+  "version": "1.0.0",
+  "private": true,
+  "description": "腾讯云 SCF 云函数：为浏览器直传 COS 生成预签名 PUT URL（零依赖）",
+  "main": "index.js",
+  "dependencies": {}
+}

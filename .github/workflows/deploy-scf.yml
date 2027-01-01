@@ -1,0 +1,54 @@
+name: Deploy SCF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/scf-sign/**'
+      - 'scripts/deploy-scf.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-scf.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-scf
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Deploy SCF function
+        env:
+          # 部署权限（GitHub Secrets）
+          TENCENTCLOUD_SECRET_ID: ${{ secrets.TENCENTCLOUD_SECRET_ID }}
+          TENCENTCLOUD_SECRET_KEY: ${{ secrets.TENCENTCLOUD_SECRET_KEY }}
+          # 写入云函数环境变量的 COS 配置
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ vars.COS_BUCKET }}
+          COS_REGION: ${{ vars.COS_REGION }}
+          COS_PREFIX: ${{ vars.COS_PREFIX }}
+          ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
+          UPLOAD_PASSCODE: ${{ vars.UPLOAD_PASSCODE }}
+          URL_EXPIRES: ${{ vars.URL_EXPIRES }}
+          MAX_FILE_SIZE_MB: ${{ vars.MAX_FILE_SIZE_MB }}
+          # 云函数本身的位置与运行环境
+          SCF_FUNCTION_NAME: ${{ vars.SCF_FUNCTION_NAME || 'scan-upload-sign' }}
+          SCF_NAMESPACE: ${{ vars.SCF_NAMESPACE || 'default' }}
+          SCF_REGION: ${{ vars.SCF_REGION || 'ap-guangzhou' }}
+          SCF_RUNTIME: ${{ vars.SCF_RUNTIME || 'Nodejs18.15' }}
+        run: node scripts/deploy-scf.js

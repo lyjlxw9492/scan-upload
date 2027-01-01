@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>拍照上传</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #172033;
+    --muted: #6b7690;
+    --border: #e4e9f2;
+    --primary: #2563eb;
+    --primary-2: #1d4ed8;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --warn-bg: #fff7e6;
+    --warn-text: #92400e;
+    --warn-border: #f5d9a8;
+    --bar-bg: #e9eef7;
+    --radius: 16px;
+    --shadow: 0 6px 20px rgba(23, 32, 51, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --border: #30363d;
+      --primary: #3b82f6;
+      --primary-2: #2563eb;
+      --ok: #3fb950;
+      --err: #f85149;
+      --warn-bg: #2b2111;
+      --warn-text: #f0c674;
+      --warn-border: #5c4419;
+      --bar-bg: #21262d;
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left);
+  }
+  .wrap {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 28px 18px 0;
+  }
+  .hero h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .hero p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .warn {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--warn-border);
+    font-size: 14px;
+  }
+  .actions { margin-top: 24px; }
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 56px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 0;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.08s ease, opacity 0.15s ease;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.98); opacity: 0.9; }
+  .btn-primary {
+    min-height: 66px;
+    font-size: 19px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--primary), var(--primary-2));
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
+  }
+  .btn-secondary {
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    font-size: 15px;
+    min-height: 50px;
+  }
+  .btn-secondary:active { background: var(--bg); }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .btn svg { flex: none; }
+  .summary {
+    margin-top: 22px;
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .summary::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex: none;
+  }
+  .summary[data-state="done"]::before { background: var(--ok); }
+  .summary[data-state="error"]::before { background: var(--err); }
+  .list {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    animation: pop 0.18s ease;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .thumb {
+    width: 54px;
+    height: 54px;
+    flex: none;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--bar-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+  }
+  .thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .meta { flex: 1; min-width: 0; }
+  .name {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item[data-status="success"] .status { color: var(--ok); font-weight: 600; }
+  .item[data-status="error"] .status { color: var(--err); font-weight: 600; }
+  .item[data-status="uploading"] .status,
+  .item[data-status="signing"] .status { color: var(--primary); }
+  .bar {
+    margin-top: 8px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bar-bg);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--primary);
+    transition: width 0.15s linear;
+  }
+  .item[data-status="success"] .bar-fill { background: var(--ok); }
+  .item[data-status="error"] .bar-fill { background: var(--err); }
+  .retry {
+    flex: none;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .retry:active { background: var(--bg); }
+  .retry[hidden] { display: none; }
+  .footer-tip {
+    margin: 26px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <h1>拍照 / 上传</h1>
+    <p>拍一张照片，或从相册、文件中选择，自动保存到云端。</p>
+  </header>
+
+  <div id="configWarn" class="warn" hidden>
+    尚未配置签名服务地址（SIGN_API_URL），请先按 README 完成部署，或使用本地 mock 服务预览。
+  </div>
+
+  <section class="actions">
+    <button id="btnCamera" class="btn btn-primary" type="button">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+      拍照
+    </button>
+    <div class="row">
+      <button id="btnAlbum" class="btn btn-secondary" type="button">从相册选择</button>
+      <button id="btnFile" class="btn btn-secondary" type="button">选择文件</button>
+    </div>
+  </section>
+
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+  <input id="albumInput" type="file" accept="image/*" multiple hidden>
+  <input id="fileInput" type="file" multiple hidden>
+
+  <section id="summary" class="summary" hidden>
+    <span id="summaryText"></span>
+  </section>
+
+  <section id="list" aria-live="polite"></section>
+
+  <p class="footer-tip">
+    支持拍照、相册多选、任意文件；单个文件最大 <span id="maxSizeTip"></span>。
+  </p>
+</main>
+
+<!-- ===================== 配置（部署前修改这里） ===================== -->
+<script>
+  window.CONFIG = {
+    // 腾讯云 SCF「函数 URL」，例如：https://xxxxxx.ap-guangzhou.tencentscf.com
+    // 留空即可：用 GitHub Actions 自动部署时会读取仓库变量 SIGN_API_URL 自动注入；本地 mock 会自动覆盖
+    SIGN_API_URL: '',
+    // 可选上传口令：与云函数环境变量 UPLOAD_PASSCODE 保持一致；不启用留空（自动部署时可用仓库变量 PASSCODE 注入）
+    PASSCODE: '',
+    // 单个文件大小上限（MB）（自动部署时可用仓库变量 MAX_FILE_SIZE_MB 注入）
+    MAX_FILE_SIZE_MB: 50,
+  };
+</script>
+<!-- __DEV_OVERRIDE__ -->
+
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.CONFIG || {};
+  var MAX_SIZE_MB = Number(CFG.MAX_FILE_SIZE_MB) > 0 ? Number(CFG.MAX_FILE_SIZE_MB) : 50;
+  var MAX_BYTES = MAX_SIZE_MB * 1024 * 1024;
+  var MAX_CONCURRENT = 2;
+
+  var els = {
+    btnCamera: document.getElementById('btnCamera'),
+    btnAlbum: document.getElementById('btnAlbum'),
+    btnFile: document.getElementById('btnFile'),
+    cameraInput: document.getElementById('cameraInput'),
+    albumInput: document.getElementById('albumInput'),
+    fileInput: document.getElementById('fileInput'),
+    configWarn: document.getElementById('configWarn'),
+    summary: document.getElementById('summary'),
+    summaryText: document.getElementById('summaryText'),
+    list: document.getElementById('list'),
+    maxSizeTip: document.getElementById('maxSizeTip'),
+  };
+
+  var tasks = [];
+  var seq = 0;
+  var activeCount = 0;
+
+  function formatSize(bytes) {
+    if (!(bytes >= 0)) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function statusText(task) {
+    switch (task.status) {
+      case 'pending': return '等待中';
+      case 'signing': return '准备上传…';
+      case 'uploading': return '上传中 ' + task.progress + '%';
+      case 'success': return '已上传';
+      case 'error': return '失败：' + (task.error || '上传失败');
+      default: return '';
+    }
+  }
+
+  function createTaskElement(task) {
+    var li = document.createElement('li');
+    li.className = 'item';
+
+    var thumb = document.createElement('div');
+    thumb.className = 'thumb';
+    if (task.previewUrl) {
+      var img = document.createElement('img');
+      img.src = task.previewUrl;
+      img.alt = '';
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = '📄';
+    }
+
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+
+    var name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = task.file.name || '未命名文件';
+    name.title = task.file.name || '';
+
+    var sub = document.createElement('div');
+    sub.className = 'sub';
+    var size = document.createElement('span');
+    size.className = 'size';
+    size.textContent = formatSize(task.file.size);
+    var dot = document.createElement('span');
+    dot.textContent = ' · ';
+    var status = document.createElement('span');
+    status.className = 'status';
+    sub.appendChild(size);
+    sub.appendChild(dot);
+    sub.appendChild(status);
+
+    var bar = document.createElement('div');
+    bar.className = 'bar';
+    var barFill = document.createElement('div');
+    barFill.className = 'bar-fill';
+    bar.appendChild(barFill);
+
+    meta.appendChild(name);
+    meta.appendChild(sub);
+    meta.appendChild(bar);
+
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'retry';
+    retry.textContent = '重试';
+    retry.hidden = true;
+    retry.addEventListener('click', function () {
+      if (task.status !== 'error' || task.retryable === false) return;
+      task.status = 'pending';
+      task.progress = 0;
+      task.error = '';
+      updateTask(task);
+      pump();
+    });
+
+    li.appendChild(thumb);
+    li.appendChild(meta);
+    li.appendChild(retry);
+
+    task.el = { item: li, status: status, barFill: barFill, retry: retry };
+    return li;
+  }
+
+  function updateTask(task) {
+    var refs = task.el;
+    if (!refs) return;
+    refs.item.dataset.status = task.status;
+    refs.status.textContent = statusText(task);
+    refs.barFill.style.width = (task.status === 'success' ? 100 : task.progress) + '%';
+    refs.retry.hidden = task.status !== 'error' || task.retryable === false;
+    updateSummary();
+  }
+
+  function updateSummary() {
+    var total = tasks.length;
+    els.summary.hidden = total === 0;
+    if (!total) return;
+    var done = 0;
+    var failed = 0;
+    for (var i = 0; i < tasks.length; i++) {
+      if (tasks[i].status === 'success') done++;
+      else if (tasks[i].status === 'error') failed++;
+    }
+    var running = total - done - failed;
+    var text = '已上传 ' + done + ' / ' + total;
+    if (running > 0) text += ' · 进行中 ' + running;
+    if (failed > 0) text += ' · 失败 ' + failed;
+    els.summaryText.textContent = text;
+    els.summary.dataset.state = failed > 0 ? 'error' : (done === total ? 'done' : 'busy');
+  }
+
+  function addFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+
+    files.forEach(function (file) {
+      var isImage = file.type && file.type.indexOf('image/') === 0;
+      var task = {
+        id: ++seq,
+        file: file,
+        previewUrl: isImage ? URL.createObjectURL(file) : '',
+        status: 'pending',
+        progress: 0,
+        error: '',
+        key: '',
+        el: null,
+      };
+      if (file.size > MAX_BYTES) {
+        task.status = 'error';
+        task.error = '超过 ' + MAX_SIZE_MB + 'MB 上限';
+        task.retryable = false;
+      }
+      tasks.push(task);
+      els.list.appendChild(createTaskElement(task));
+      updateTask(task);
+    });
+
+    pump();
+  }
+
+  function pump() {
+    while (activeCount < MAX_CONCURRENT) {
+      var next = null;
+      for (var i = 0; i < tasks.length; i++) {
+        if (tasks[i].status === 'pending') { next = tasks[i]; break; }
+      }
+      if (!next) break;
+      activeCount++;
+      // 立即标记，避免被同一轮循环重复选中
+      next.status = 'signing';
+      updateTask(next);
+      runTask(next).then(onFinished, onFinished);
+    }
+    updateSummary();
+  }
+
+  function onFinished() {
+    activeCount--;
+    pump();
+  }
+
+  function runTask(task) {
+    var signUrl = String(CFG.SIGN_API_URL || '').trim();
+    if (!signUrl) {
+      task.status = 'error';
+      task.error = '未配置签名服务地址（SIGN_API_URL）';
+      updateTask(task);
+      return Promise.resolve();
+    }
+
+    var headers = { 'Content-Type': 'application/json' };
+    if (CFG.PASSCODE) headers['x-upload-passcode'] = String(CFG.PASSCODE);
+
+    updateTask(task);
+
+    return fetch(signUrl, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({
+        filename: task.file.name || 'file',
+        contentType: task.file.type || 'application/octet-stream',
+        size: task.file.size,
+      }),
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok) {
+          throw new Error((data && data.error) || ('签名服务返回错误（HTTP ' + res.status + '）'));
+        }
+        if (!data || !data.url) throw new Error('签名服务返回的数据不正确');
+        return data;
+      });
+    }, function () {
+      throw new Error('无法连接签名服务，请检查网络');
+    }).then(function (data) {
+      task.key = data.key || '';
+      task.status = 'uploading';
+      task.progress = 0;
+      updateTask(task);
+
+      var contentType = (data.headers && data.headers['Content-Type']) ||
+        task.file.type || 'application/octet-stream';
+
+      return new Promise(function (resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        xhr.open('PUT', data.url, true);
+        xhr.setRequestHeader('Content-Type', contentType);
+        xhr.upload.onprogress = function (ev) {
+          if (ev.lengthComputable && ev.total > 0) {
+            task.progress = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            updateTask(task);
+          }
+        };
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            reject(new Error('上传失败（HTTP ' + xhr.status + '）'));
+          }
+        };
+        xhr.onerror = function () { reject(new Error('网络错误，上传失败')); };
+        xhr.onabort = function () { reject(new Error('上传已取消')); };
+        xhr.send(task.file);
+      });
+    }).then(function () {
+      task.status = 'success';
+      task.progress = 100;
+      updateTask(task);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(30); } catch (e) { /* ignore */ }
+      }
+    }).catch(function (err) {
+      task.status = 'error';
+      task.error = (err && err.message) || '上传失败';
+      updateTask(task);
+    });
+  }
+
+  function bindPicker(btn, input) {
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      addFiles(input.files);
+      input.value = '';
+    });
+  }
+
+  bindPicker(els.btnCamera, els.cameraInput);
+  bindPicker(els.btnAlbum, els.albumInput);
+  bindPicker(els.btnFile, els.fileInput);
+
+  els.maxSizeTip.textContent = MAX_SIZE_MB + 'MB';
+  if (!String(CFG.SIGN_API_URL || '').trim()) {
+    els.configWarn.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
