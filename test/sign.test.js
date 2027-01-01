@@ -330,6 +330,7 @@ test('scripts/deploy-scf.js：配置校验与部署计划', () => {
   assert.equal(plan.namespace, 'default');
   assert.equal(plan.region, 'ap-guangzhou');
   assert.equal(plan.runtime, 'Nodejs18.15');
+  assert.equal(plan.role, 'SCF_QcsRole');
   assert.equal(plan.handler, 'index.main');
   assert.deepEqual(
     plan.variables.map((v) => v.Key),

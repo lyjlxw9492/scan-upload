@@ -13,7 +13,8 @@
  *   COS_BUCKET / COS_REGION                           写入云函数环境变量
  *   可选：COS_PREFIX, ALLOWED_ORIGIN, UPLOAD_PASSCODE, URL_EXPIRES, MAX_FILE_SIZE_MB
  *         SCF_FUNCTION_NAME（默认 scan-upload-sign）, SCF_NAMESPACE（默认 default）,
- *         SCF_REGION（默认 ap-guangzhou）, SCF_RUNTIME（默认 Nodejs18.15）
+ *         SCF_REGION（默认 ap-guangzhou）, SCF_RUNTIME（默认 Nodejs18.15）,
+ *         SCF_ROLE（默认 SCF_QcsRole，首次使用 SCF 需在控制台同意授权创建该角色）
  */
 
 const fs = require('node:fs');
@@ -151,6 +152,7 @@ function buildPlan(env) {
     namespace: env.SCF_NAMESPACE || 'default',
     region: env.SCF_REGION || 'ap-guangzhou',
     runtime: env.SCF_RUNTIME || 'Nodejs18.15',
+    role: env.SCF_ROLE || 'SCF_QcsRole',
     handler: 'index.main',
     timeout: 10,
     variables: buildEnvVariables(env),
@@ -229,6 +231,7 @@ async function deploy(env, options) {
       FunctionName: plan.functionName,
       Namespace: plan.namespace,
       Runtime: plan.runtime,
+      Role: plan.role,
       Handler: plan.handler,
       Description: '扫码上传：为浏览器直传 COS 生成预签名 PUT URL',
       Timeout: plan.timeout,

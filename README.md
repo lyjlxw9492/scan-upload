@@ -225,6 +225,7 @@ curl -X PUT -H 'Content-Type: image/jpeg' --data-binary @test.jpg '<上面返回
 | `SCF_NAMESPACE` | 否 | 默认 `default` |
 | `SCF_REGION` | 否 | 云函数地域，默认 `ap-guangzhou` |
 | `SCF_RUNTIME` | 否 | 仅首次创建函数时生效，默认 `Nodejs18.15` |
+| `SCF_ROLE` | 否 | 云函数运行角色，默认 `SCF_QcsRole` |
 
 #### 2. 把 Pages 来源切换为 GitHub Actions
 
@@ -233,6 +234,7 @@ curl -X PUT -H 'Content-Type: image/jpeg' --data-binary @test.jpg '<上面返回
 
 #### 3. 首次触发
 
+0. **首次使用云函数 SCF**：用主账号打开 <https://console.cloud.tencent.com/scf>，按提示「同意授权」创建默认服务角色 `SCF_QcsRole`（只需一次）。否则 API 创建函数会报 `ResourceNotFound.Role`。
 1. 推送一次代码（或到 **Actions** 页面手动运行 **Deploy SCF**）：
    - 函数不存在时会自动调用 `CreateFunction` 创建；
    - 已存在（例如之前按第二节手动建过）则更新代码 + 环境变量。

@@ -51,4 +51,5 @@ jobs:
           SCF_NAMESPACE: ${{ vars.SCF_NAMESPACE || 'default' }}
           SCF_REGION: ${{ vars.SCF_REGION || 'ap-guangzhou' }}
           SCF_RUNTIME: ${{ vars.SCF_RUNTIME || 'Nodejs18.15' }}
+          SCF_ROLE: ${{ vars.SCF_ROLE || 'SCF_QcsRole' }}
         run: node scripts/deploy-scf.js

@@ -180,6 +180,9 @@
 
 ## 第 6 步：第一次运行 Deploy SCF，拿到函数 URL
 
+0. **先做一次服务授权**（腾讯云首次使用云函数需要）：用主账号打开 <https://console.cloud.tencent.com/scf>，
+   如果弹出「服务授权 / 创建 SCF_QcsRole 角色」提示，点 **前往访问管理 → 同意授权**。
+   （没弹窗的话说明已经授权过，直接下一步；如果之后部署报 `ResourceNotFound.Role`，也是这一步没做。）
 1. 仓库顶部点 **Actions** → 左侧点 **Deploy SCF** → 右上角 **Run workflow** → 分支保持 `main` → 点绿色 **Run workflow**。
 2. 等几十秒刷新页面，看到绿色 ✓ 即成功。
    （红色 ✗ 时点进去看日志最后几行的中文报错，对照文末「常见问题」。）
