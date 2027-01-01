@@ -281,6 +281,12 @@ async function deploy(env, options) {
       Handler: plan.handler,
       ZipFile: zipBase64,
     });
+    // 上传代码后函数会短暂处于 Updating 状态，此时调 UpdateFunctionConfiguration 会被拒绝，先等它结束
+    for (let i = 0; i < 20; i++) {
+      const info = await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
+      if (info.Status !== 'Updating') break;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
     log('更新环境变量与配置…');
     await client.UpdateFunctionConfiguration({
       FunctionName: plan.functionName,
