@@ -14,6 +14,7 @@
  *   ALLOWED_ORIGIN     可选，允许的网页来源，默认 *；多个用英文逗号分隔
  *                      如 https://yourname.github.io
  *   UPLOAD_PASSCODE    可选，上传口令；设置后前端需在 x-upload-passcode 头带上相同口令
+ *   PAGE_PASSCODE      可选，网页访问口令；设置后打开网页需先输入口令才进入（纯前端校验）
  *   URL_EXPIRES        可选，预签名 URL 有效期（秒），默认 600，范围 60~86400
  *   MAX_FILE_SIZE_MB   可选，声明大小上限（MB），默认 200，仅作前置校验
  *   COS_ENDPOINT       可选，覆盖 COS 域名，仅本地 mock 测试用
@@ -97,6 +98,7 @@ function getConfig(env = process.env) {
     endpoint: String(env.COS_ENDPOINT || '').trim(),
     allowedOrigin: String(env.ALLOWED_ORIGIN || '*').trim(),
     passcode: env.UPLOAD_PASSCODE || '',
+    pagePasscode: env.PAGE_PASSCODE || '',
     urlExpires: clampInt(env.URL_EXPIRES, 60, 86400, 600),
     maxFileSizeMb: clampInt(env.MAX_FILE_SIZE_MB, 1, 5120, 200),
     publicUrl: String(env.SIGN_API_URL || '').trim(),
@@ -133,6 +135,7 @@ function renderPage(template, cfg, host, proto) {
   const override = {
     SIGN_API_URL: signUrl,
     PASSCODE: cfg.passcode || '',
+    PAGE_PASSCODE: cfg.pagePasscode || '',
     MAX_FILE_SIZE_MB: cfg.maxFileSizeMb,
   };
   const json = JSON.stringify(override).replace(/</g, '\\u003c');

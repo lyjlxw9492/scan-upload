@@ -415,6 +415,7 @@ test('scripts/build-pages.js：注入配置且不残留标记', () => {
   const html = buildPages.buildHtml({
     SIGN_API_URL: ' https://abc.ap-guangzhou.tencentscf.com ',
     PASSCODE: 'p@ss<1>',
+    PAGE_PASSCODE: 'gate<2>',
     MAX_FILE_SIZE_MB: '30',
   });
   assert.ok(!html.includes(buildPages.MARKER));
@@ -423,6 +424,7 @@ test('scripts/build-pages.js：注入配置且不残留标记', () => {
   assert.ok(html.includes('"MAX_FILE_SIZE_MB":30'));
   assert.ok(!html.includes('</script><'), '注入内容里的 < 必须被转义');
   assert.ok(html.includes('"PASSCODE":"p@ss\\u003c1>"'));
+  assert.ok(html.includes('"PAGE_PASSCODE":"gate\\u003c2>"'));
 
   const empty = buildPages.buildHtml({});
   assert.ok(empty.includes('Object.assign(window.CONFIG, {});'));

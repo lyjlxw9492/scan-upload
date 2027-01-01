@@ -162,6 +162,7 @@
     font-size: 16px;
   }
   .text-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .gate-input { width: 100%; display: block; }
   .scan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
   .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   .scan-status { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
@@ -468,7 +469,20 @@
     尚未配置签名服务地址（SIGN_API_URL），请先按 README 完成部署，或使用本地 mock 服务预览。
   </div>
 
-  <!-- ===================== 第 1 步：柜体信息 ===================== -->
+  <!-- ===================== 访问口令 ===================== -->
+  <section id="stepGate" class="step" hidden>
+    <div class="card">
+      <label class="field-label" for="gateInput">访问口令</label>
+      <input id="gateInput" class="text-input gate-input" type="password" placeholder="请输入访问口令"
+             autocomplete="off" spellcheck="false">
+      <p id="gateError" class="err-text"></p>
+    </div>
+    <div class="step-actions">
+      <button id="btnGate" class="btn btn-primary" type="button">进入</button>
+    </div>
+  </section>
+
+  <!-- ===================== 第 2 步：柜体信息 ===================== -->
   <section id="stepInfo" class="step">
     <div class="card">
       <label class="field-label" for="cabinetInput">柜体号</label>
@@ -567,6 +581,9 @@
     PASSCODE: '',
     // 单个文件大小上限（MB）（自动部署时可用仓库变量 MAX_FILE_SIZE_MB 注入）
     MAX_FILE_SIZE_MB: 50,
+    // 网页访问口令：设置后打开网页需先输入口令才能进入；留空则无需口令
+    // （自动部署时可用仓库变量 PAGE_PASSCODE 注入）
+    PAGE_PASSCODE: '',
   };
 </script>
 <!-- __DEV_OVERRIDE__ -->
@@ -587,6 +604,10 @@
   var els = {
     configWarn: document.getElementById('configWarn'),
     heroSub: document.getElementById('heroSub'),
+    stepGate: document.getElementById('stepGate'),
+    gateInput: document.getElementById('gateInput'),
+    gateError: document.getElementById('gateError'),
+    btnGate: document.getElementById('btnGate'),
     stepInfo: document.getElementById('stepInfo'),
     stepUnit: document.getElementById('stepUnit'),
     stepUpload: document.getElementById('stepUpload'),
@@ -653,11 +674,46 @@
   }
 
   function showStep(name) {
+    els.stepGate.hidden = name !== 'gate';
     els.stepInfo.hidden = name !== 'info';
     els.stepUnit.hidden = name !== 'unit';
     els.stepUpload.hidden = name !== 'upload';
     window.scrollTo(0, 0);
   }
+
+  // ============================================================
+  //  页面访问口令（纯前端校验，只防随手打开的人）
+  // ============================================================
+  var PAGE_PASSCODE = String(CFG.PAGE_PASSCODE || '');
+  var GATE_KEY = 'scan-upload-gate-ok';
+
+  function gatePassed() {
+    try { return window.sessionStorage.getItem(GATE_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function markGatePassed() {
+    try { window.sessionStorage.setItem(GATE_KEY, '1'); } catch (e) { /* ignore */ }
+  }
+
+  function tryEnterGate() {
+    if (els.gateInput.value.trim() === PAGE_PASSCODE) {
+      markGatePassed();
+      els.gateError.textContent = '';
+      els.gateInput.value = '';
+      showStep('info');
+    } else {
+      els.gateError.textContent = '口令不正确，请重新输入';
+      els.gateInput.select();
+    }
+  }
+
+  els.btnGate.addEventListener('click', tryEnterGate);
+  els.gateInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') tryEnterGate();
+  });
+  els.gateInput.addEventListener('input', function () {
+    if (els.gateError.textContent) els.gateError.textContent = '';
+  });
 
   function statusText(task) {
     switch (task.status) {
@@ -1410,7 +1466,11 @@
   if (!SIGN_URL) {
     els.configWarn.hidden = false;
   }
-  showStep('info');
+  if (PAGE_PASSCODE && !gatePassed()) {
+    showStep('gate');
+  } else {
+    showStep('info');
+  }
 })();
 </script>
 </body>

@@ -45,6 +45,7 @@ jobs:
           COS_PREFIX: ${{ vars.COS_PREFIX }}
           ALLOWED_ORIGIN: ${{ vars.ALLOWED_ORIGIN }}
           UPLOAD_PASSCODE: ${{ vars.UPLOAD_PASSCODE }}
+          PAGE_PASSCODE: ${{ vars.PAGE_PASSCODE }}
           URL_EXPIRES: ${{ vars.URL_EXPIRES }}
           MAX_FILE_SIZE_MB: ${{ vars.MAX_FILE_SIZE_MB }}
           # 云函数本身的位置与运行环境

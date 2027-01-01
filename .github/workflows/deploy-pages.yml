@@ -37,6 +37,7 @@ jobs:
         env:
           SIGN_API_URL: ${{ vars.SIGN_API_URL }}
           PASSCODE: ${{ vars.PASSCODE }}
+          PAGE_PASSCODE: ${{ vars.PAGE_PASSCODE }}
           MAX_FILE_SIZE_MB: ${{ vars.MAX_FILE_SIZE_MB }}
         run: node scripts/build-pages.js
 

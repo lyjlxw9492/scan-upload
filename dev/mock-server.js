@@ -72,10 +72,12 @@ const server = http.createServer(async (req, res) => {
 
     // 静态页面
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-      const html = fs.readFileSync(INDEX_HTML, 'utf8').replace(
-        '<!-- __DEV_OVERRIDE__ -->',
-        '<script>window.CONFIG.SIGN_API_URL = "/sign";</script>'
-      );
+      let inject = '<script>window.CONFIG.SIGN_API_URL = "/sign";</script>';
+      if (process.env.PAGE_PASSCODE) {
+        const extra = JSON.stringify({ PAGE_PASSCODE: String(process.env.PAGE_PASSCODE) }).replace(/</g, '\\u003c');
+        inject += `<script>Object.assign(window.CONFIG, ${extra});</script>`;
+      }
+      const html = fs.readFileSync(INDEX_HTML, 'utf8').replace('<!-- __DEV_OVERRIDE__ -->', inject);
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',

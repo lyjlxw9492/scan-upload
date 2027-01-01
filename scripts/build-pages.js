@@ -6,6 +6,7 @@
  * 配置来自环境变量（GitHub Actions 中即仓库 Variables）：
  *   SIGN_API_URL        SCF 函数 URL
  *   PASSCODE            可选上传口令
+ *   PAGE_PASSCODE       可选网页访问口令（打开网页先输入口令才进入）
  *   MAX_FILE_SIZE_MB    可选，单个文件大小上限（MB）
  *
  * 用法：node scripts/build-pages.js
@@ -29,6 +30,7 @@ function buildHtml(env) {
     override.SIGN_API_URL = String(env.SIGN_API_URL).trim();
   }
   if (env.PASSCODE) override.PASSCODE = String(env.PASSCODE);
+  if (env.PAGE_PASSCODE) override.PAGE_PASSCODE = String(env.PAGE_PASSCODE);
   if (env.MAX_FILE_SIZE_MB) {
     const n = Number(env.MAX_FILE_SIZE_MB);
     if (Number.isFinite(n) && n > 0) override.MAX_FILE_SIZE_MB = n;
