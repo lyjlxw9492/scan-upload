@@ -482,6 +482,20 @@
     </div>
   </section>
 
+  <!-- ===================== 填写姓名 ===================== -->
+  <section id="stepUser" class="step" hidden>
+    <div class="card">
+      <label class="field-label" for="userNameInput">姓名</label>
+      <input id="userNameInput" class="text-input gate-input" type="text" placeholder="请输入你的姓名"
+             autocomplete="name" spellcheck="false" maxlength="40">
+      <p class="hint">照片会按你的姓名分目录保存，下次打开会自动记住。</p>
+      <p id="userError" class="err-text"></p>
+    </div>
+    <div class="step-actions">
+      <button id="btnUserContinue" class="btn btn-primary" type="button">继续</button>
+    </div>
+  </section>
+
   <!-- ===================== 第 2 步：柜体信息 ===================== -->
   <section id="stepInfo" class="step">
     <div class="card">
@@ -515,6 +529,7 @@
   <!-- ===================== 第 2 步：柜体单元数 ===================== -->
   <section id="stepUnit" class="step" hidden>
     <div class="card info-card">
+      <div class="info-row"><span>上传人</span><b id="infoUser"></b></div>
       <div class="info-row"><span>柜体号</span><b id="infoCabinet"></b></div>
       <div class="info-row"><span>地点</span><b id="infoLocation"></b></div>
       <div class="info-row"><span>日期</span><b id="infoDate"></b></div>
@@ -539,11 +554,15 @@
   <!-- ===================== 第 3 步：分栏目拍照上传 ===================== -->
   <section id="stepUpload" class="step" hidden>
     <div class="card info-card">
+      <div class="info-row"><span>上传人</span><b id="upUser"></b></div>
       <div class="info-row"><span>柜体号</span><b id="upCabinet"></b></div>
       <div class="info-row"><span>地点</span><b id="upLocation"></b></div>
       <div class="info-row"><span>单元数</span><b id="upUnits"></b></div>
       <div class="info-row"><span>存储目录</span><b id="upRoot"></b></div>
-      <button id="btnReset" class="link-btn" type="button">重新填写信息</button>
+      <div>
+        <button id="btnReset" class="link-btn" type="button">重新填写信息</button>
+        <button id="btnChangeUser" class="link-btn" type="button" style="margin-left: 18px;">更换姓名</button>
+      </div>
     </div>
 
     <section id="summary" class="summary" hidden>
@@ -608,6 +627,12 @@
     gateInput: document.getElementById('gateInput'),
     gateError: document.getElementById('gateError'),
     btnGate: document.getElementById('btnGate'),
+    stepUser: document.getElementById('stepUser'),
+    userNameInput: document.getElementById('userNameInput'),
+    userError: document.getElementById('userError'),
+    btnUserContinue: document.getElementById('btnUserContinue'),
+    infoUser: document.getElementById('infoUser'),
+    upUser: document.getElementById('upUser'),
     stepInfo: document.getElementById('stepInfo'),
     stepUnit: document.getElementById('stepUnit'),
     stepUpload: document.getElementById('stepUpload'),
@@ -632,6 +657,7 @@
     upUnits: document.getElementById('upUnits'),
     upRoot: document.getElementById('upRoot'),
     btnReset: document.getElementById('btnReset'),
+    btnChangeUser: document.getElementById('btnChangeUser'),
     summary: document.getElementById('summary'),
     summaryText: document.getElementById('summaryText'),
     groups: document.getElementById('groups'),
@@ -644,7 +670,7 @@
   };
 
   // ---------- 全局状态 ----------
-  var state = { cabinet: '', location: '', date: '', root: '', unitCount: 1 };
+  var state = { userName: '', cabinet: '', location: '', date: '', root: '', unitCount: 1 };
   var tasks = [];
   var sections = [];
   var seq = 0;
@@ -675,6 +701,7 @@
 
   function showStep(name) {
     els.stepGate.hidden = name !== 'gate';
+    els.stepUser.hidden = name !== 'user';
     els.stepInfo.hidden = name !== 'info';
     els.stepUnit.hidden = name !== 'unit';
     els.stepUpload.hidden = name !== 'upload';
@@ -700,7 +727,7 @@
       markGatePassed();
       els.gateError.textContent = '';
       els.gateInput.value = '';
-      showStep('info');
+      showStep('user');
     } else {
       els.gateError.textContent = '口令不正确，请重新输入';
       els.gateInput.select();
@@ -713,6 +740,44 @@
   });
   els.gateInput.addEventListener('input', function () {
     if (els.gateError.textContent) els.gateError.textContent = '';
+  });
+
+  // ============================================================
+  //  填写上传人姓名（浏览器记住）
+  // ============================================================
+  var USER_KEY = 'scan-upload-user-name';
+  var NAME_RE = CABINET_RE;
+
+  function loadUserName() {
+    try { return window.localStorage.getItem(USER_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function saveUserName(name) {
+    try { window.localStorage.setItem(USER_KEY, name); } catch (e) { /* ignore */ }
+  }
+
+  function tryEnterUser() {
+    var name = els.userNameInput.value.trim();
+    if (!name) {
+      els.userError.textContent = '请填写你的姓名';
+      return;
+    }
+    if (!NAME_RE.test(name)) {
+      els.userError.textContent = '姓名只能包含中文、字母、数字和 - _ . 空格 括号';
+      return;
+    }
+    els.userError.textContent = '';
+    state.userName = name;
+    saveUserName(name);
+    showStep('info');
+  }
+
+  els.btnUserContinue.addEventListener('click', tryEnterUser);
+  els.userNameInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') tryEnterUser();
+  });
+  els.userNameInput.addEventListener('input', function () {
+    if (els.userError.textContent) els.userError.textContent = '';
   });
 
   function statusText(task) {
@@ -752,6 +817,7 @@
   }
 
   function fillUnitStep() {
+    els.infoUser.textContent = state.userName;
     els.infoCabinet.textContent = state.cabinet;
     els.infoLocation.textContent = state.location;
     els.infoDate.textContent = state.date;
@@ -781,7 +847,7 @@
     state.cabinet = info.cabinet;
     state.location = info.location;
     state.date = beijingDateStr();
-    state.root = state.cabinet + '-' + state.date + '-' + state.location;
+    state.root = state.userName + '/' + state.cabinet + '-' + state.date + '-' + state.location;
     fillUnitStep();
     showStep('unit');
   });
@@ -802,9 +868,9 @@
     showStep('upload');
   });
 
-  els.btnReset.addEventListener('click', function () {
+  function clearUploadState() {
     if (tasks.length && !window.confirm('重新填写会清空当前照片列表（已上传到云端的照片不受影响），确定吗？')) {
-      return;
+      return false;
     }
     tasks.forEach(function (t) {
       if (t.previewUrl) URL.revokeObjectURL(t.previewUrl);
@@ -815,7 +881,18 @@
     els.groups.innerHTML = '';
     els.summary.hidden = true;
     setUnitCount(state.unitCount);
-    showStep('info');
+    return true;
+  }
+
+  els.btnReset.addEventListener('click', function () {
+    if (clearUploadState()) showStep('info');
+  });
+
+  els.btnChangeUser.addEventListener('click', function () {
+    if (clearUploadState()) {
+      els.userNameInput.value = state.userName || loadUserName();
+      showStep('user');
+    }
   });
 
   // ============================================================
@@ -1114,6 +1191,7 @@
   }
 
   function renderUpload() {
+    els.upUser.textContent = state.userName;
     els.upCabinet.textContent = state.cabinet;
     els.upLocation.textContent = state.location;
     els.upUnits.textContent = state.unitCount + ' 个（UNIT1 ~ UNIT' + state.unitCount + '）';
@@ -1466,10 +1544,11 @@
   if (!SIGN_URL) {
     els.configWarn.hidden = false;
   }
+  els.userNameInput.value = loadUserName();
   if (PAGE_PASSCODE && !gatePassed()) {
     showStep('gate');
   } else {
-    showStep('info');
+    showStep('user');
   }
 })();
 </script>

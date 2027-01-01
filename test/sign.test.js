@@ -182,6 +182,11 @@ test('buildObjectKey / sanitizeFolder：按分类目录生成对象 key', () => 
   );
   // 规范化：去掉首尾斜杠、反斜杠转正斜杠、段落去空格
   assert.equal(sign.sanitizeFolder('/ CAB001-20270102-ZD / 3-其他 /'), 'CAB001-20270102-ZD/3-其他');
+  // 姓名作为第一级目录（共 4 级）
+  assert.equal(
+    sign.sanitizeFolder('张三/CAB001-20270102-FACTORY/2-UNIT1/2.1-UNIT1低压箱二次线'),
+    '张三/CAB001-20270102-FACTORY/2-UNIT1/2.1-UNIT1低压箱二次线'
+  );
   assert.equal(sign.sanitizeFolder(''), '');
   // 非法路径：.. / 空段 / 非法字符 / 层级过多 / 过长 都要拒绝
   assert.throws(() => sign.sanitizeFolder('../etc/passwd'));
