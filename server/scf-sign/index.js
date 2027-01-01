@@ -22,6 +22,9 @@
  * 路由：
  *   GET  / 或 /index.html  返回上传网页（配置由环境变量注入，无需 GitHub Pages）
  *   POST /                 生成预签名 PUT URL（原有接口）
+ *                          请求体 { filename, contentType, size, folder? }
+ *                          folder 可选：前端指定的分类目录（如 柜体号-日期-地点/2-UNIT1/2.1-xxx），
+ *                          不传时沿用 uploads/日期/ 的旧规则；传入时会校验字符集与层级
  */
 
 const crypto = require('crypto');
@@ -224,6 +227,28 @@ function normalizePrefix(prefix) {
   return p.endsWith('/') ? p : p + '/';
 }
 
+/**
+ * 校验并规范化前端传入的分类目录（如「CAB001-20270102-ZD/2-UNIT1/2.1-UNIT1低压箱二次线」）。
+ * 只允许：中文、字母、数字、下划线、连字符、点、空格、括号；最多 4 级，每级最长 60 字符。
+ * 不合法时抛错（调用方返回 400），空值返回 ''。
+ */
+function sanitizeFolder(raw) {
+  const text = String(raw == null ? '' : raw).trim().replace(/\\/g, '/');
+  if (!text) return '';
+  if (text.length > 200) throw new Error('folder 过长');
+  const parts = text.replace(/^\/+|\/+$/g, '').split('/');
+  if (parts.length > 4) throw new Error('folder 层级过多');
+  const SEG_RE = /^[\w\u4e00-\u9fff.()（）\- ]+$/;
+  const clean = parts.map((seg) => {
+    const s = seg.trim();
+    if (!s || s === '.' || s === '..' || s.length > 60 || !SEG_RE.test(s)) {
+      throw new Error('folder 含有非法路径');
+    }
+    return s;
+  });
+  return clean.join('/');
+}
+
 /** 按北京时间（UTC+8）拆分日期和时间，方便在 COS 控制台按天查找 */
 function beijingParts(nowMs) {
   const d = new Date(nowMs + 8 * 3600 * 1000);
@@ -234,11 +259,16 @@ function beijingParts(nowMs) {
   };
 }
 
-function buildObjectKey({ filename, contentType, prefix, nowMs, randomHex }) {
+function buildObjectKey({ filename, contentType, prefix, folder, nowMs, randomHex }) {
   const { date, time } = beijingParts(nowMs == null ? Date.now() : nowMs);
   const ext = pickExtension(filename, contentType);
   const rnd = randomHex || crypto.randomBytes(6).toString('hex');
-  return `${normalizePrefix(prefix)}${date}/${time}-${rnd}${ext}`;
+  let dir = date;
+  if (folder !== undefined && folder !== null && String(folder).trim() !== '') {
+    // 传了 folder 时以 folder 作为分类目录（同样走校验，非法直接抛错）
+    dir = sanitizeFolder(folder);
+  }
+  return `${normalizePrefix(prefix)}${dir}/${time}-${rnd}${ext}`;
 }
 
 function safeContentType(contentType) {
@@ -391,10 +421,23 @@ async function main(event, context) {
   const contentType = typeof body.contentType === 'string' ? body.contentType.slice(0, 100) : '';
   const nowMs = Date.now();
 
+  let folder = '';
+  if (body.folder !== undefined && body.folder !== null) {
+    if (typeof body.folder !== 'string') {
+      return jsonResponse(400, { error: 'folder 参数不正确' }, origin);
+    }
+    try {
+      folder = sanitizeFolder(body.folder);
+    } catch (err) {
+      return jsonResponse(400, { error: err && err.message ? err.message : 'folder 参数不正确' }, origin);
+    }
+  }
+
   const key = buildObjectKey({
     filename,
     contentType,
     prefix: cfg.prefix,
+    folder,
     nowMs,
     randomHex: crypto.randomBytes(6).toString('hex'),
   });
@@ -433,6 +476,7 @@ module.exports = {
   buildObjectKey,
   pickExtension,
   normalizePrefix,
+  sanitizeFolder,
   camSafeUrlEncode,
   getConfig,
   resolveCorsOrigin,

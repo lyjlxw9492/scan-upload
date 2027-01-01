@@ -161,6 +161,60 @@ test('buildObjectKey / pickExtension / normalizePrefix 行为', () => {
   assert.equal(sign.pickExtension('a.html', ''), '');
 });
 
+test('buildObjectKey / sanitizeFolder：按分类目录生成对象 key', () => {
+  const nowMs = Date.UTC(2026, 11, 29, 16, 30, 5);
+  // 传入 folder：uploads/柜体号-日期-地点/二级/三级/时间-随机.ext
+  assert.equal(
+    sign.buildObjectKey({
+      filename: 'IMG_001.HEIC',
+      contentType: 'image/heic',
+      prefix: 'uploads/',
+      folder: 'CAB001-20270102-ZD/2-UNIT1/2.1-UNIT1低压箱二次线',
+      nowMs,
+      randomHex: 'abc123',
+    }),
+    'uploads/CAB001-20270102-ZD/2-UNIT1/2.1-UNIT1低压箱二次线/003005-abc123.heic'
+  );
+  // 空 folder 沿用旧规则（按日期分目录）
+  assert.equal(
+    sign.buildObjectKey({ filename: 'a.jpg', contentType: 'image/jpeg', prefix: 'uploads/', folder: '', nowMs, randomHex: 'abc123' }),
+    'uploads/20261230/003005-abc123.jpg'
+  );
+  // 规范化：去掉首尾斜杠、反斜杠转正斜杠、段落去空格
+  assert.equal(sign.sanitizeFolder('/ CAB001-20270102-ZD / 3-其他 /'), 'CAB001-20270102-ZD/3-其他');
+  assert.equal(sign.sanitizeFolder(''), '');
+  // 非法路径：.. / 空段 / 非法字符 / 层级过多 / 过长 都要拒绝
+  assert.throws(() => sign.sanitizeFolder('../etc/passwd'));
+  assert.throws(() => sign.sanitizeFolder('a//b'));
+  assert.throws(() => sign.sanitizeFolder('a/b?x=1'));
+  assert.throws(() => sign.sanitizeFolder('a/b/c/d/e'));
+  assert.throws(() => sign.sanitizeFolder('x'.repeat(61)));
+  assert.throws(() => sign.buildObjectKey({ filename: 'a.jpg', contentType: '', prefix: 'uploads/', folder: '..', nowMs, randomHex: 'abcdef' }));
+});
+
+test('云函数 main：folder 参数校验与生成路径', async () => {
+  await withEnv(BASE_ENV, async () => {
+    const ok = await sign.main(postEvent({
+      filename: 'p.jpg',
+      contentType: 'image/jpeg',
+      size: 1,
+      folder: 'CAB002-20270102-SFT/1-柜体前后左右/1.1-正面',
+    }), {});
+    assert.equal(ok.statusCode, 200);
+    const data = JSON.parse(ok.body);
+    assert.match(data.key, /^uploads\/CAB002-20270102-SFT\/1-柜体前后左右\/1\.1-正面\/\d{6}-[0-9a-f]{12}\.jpg$/);
+    assert.ok(data.url.includes('/uploads/CAB002-20270102-SFT/1-%E6%9F%9C%E4%BD%93%E5%89%8D%E5%90%8E%E5%B7%A6%E5%8F%B3/1.1-%E6%AD%A3%E9%9D%A2/'));
+    assert.ok(data.url.includes('q-signature='));
+
+    const bad = await sign.main(postEvent({ filename: 'p.jpg', contentType: 'image/jpeg', size: 1, folder: '../evil' }), {});
+    assert.equal(bad.statusCode, 400);
+    assert.match(JSON.parse(bad.body).error, /folder/);
+
+    const badType = await sign.main(postEvent({ filename: 'p.jpg', contentType: 'image/jpeg', size: 1, folder: 123 }), {});
+    assert.equal(badType.statusCode, 400);
+  });
+});
+
 test('云函数 main：OPTIONS / 非 POST / 非法 JSON', async () => {
   await withEnv(BASE_ENV, async () => {
     const opt = await sign.main(postEvent({}, { origin: 'https://foo.github.io' }, 'OPTIONS'), {});
@@ -229,7 +283,7 @@ test('云函数 main：GET / 返回上传网页并注入配置', async () => {
       assert.ok(res.body.includes('"MAX_FILE_SIZE_MB":30'));
       assert.ok(res.body.includes('"PASSCODE":"p@ss\\u003c1>"'));
       // 页面仍包含主脚本
-      assert.match(res.body, /capture="environment"/);
+      assert.match(res.body, /setAttribute\('capture', 'environment'\)/);
 
       // /index.html 同样返回页面；其他路径 404
       const index = await sign.main(getEvent('/index.html', { host: 'x.example.com' }), {});
@@ -352,7 +406,7 @@ test('index.html 内联脚本语法正确且包含必要配置项', () => {
   scripts.forEach((code, i) => {
     assert.doesNotThrow(() => new vm.Script(code, { filename: `index.html#script${i}` }));
   });
-  assert.match(html, /capture="environment"/);
+  assert.match(html, /setAttribute\('capture', 'environment'\)/);
   assert.match(html, /SIGN_API_URL:/);
   assert.match(html, /PASSCODE:/);
 });
@@ -512,6 +566,7 @@ test('mock-server 端到端：签名 → PUT → 文件落盘', async () => {
   child.stderr.on('data', (d) => { output += d.toString(); });
 
   const uploadedPath = { value: '' };
+  let folderCleanup = '';
   try {
     await waitForServer(baseUrl, 8000);
 
@@ -545,7 +600,32 @@ test('mock-server 端到端：签名 → PUT → 文件落盘', async () => {
     uploadedPath.value = diskPath;
     assert.ok(fs.existsSync(diskPath), '上传文件未落盘');
     assert.deepEqual(fs.readFileSync(diskPath), payloadBytes);
+
+    // 带中文分类目录（柜体号-日期-地点/二级/三级）的签名与上传
+    const folder = 'E2E-20270102-ZD/2-UNIT1/2.1-UNIT1低压箱二次线';
+    const folderSignRes = await fetch(baseUrl + '/sign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: '柜体.jpg', contentType: 'image/jpeg', size: payloadBytes.length, folder }),
+    });
+    assert.equal(folderSignRes.status, 200);
+    const folderSigned = await folderSignRes.json();
+    assert.match(
+      folderSigned.key,
+      /^uploads\/E2E-20270102-ZD\/2-UNIT1\/2\.1-UNIT1低压箱二次线\/\d{6}-[0-9a-f]{12}\.jpg$/
+    );
+    const folderPutRes = await fetch(folderSigned.url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: payloadBytes,
+    });
+    assert.equal(folderPutRes.status, 200, `分类目录 PUT 失败: ${output}`);
+    const folderDiskPath = path.join(ROOT, 'dev', 'uploads', ...folderSigned.key.split('/'));
+    assert.ok(fs.existsSync(folderDiskPath), '分类目录文件未落盘');
+    assert.deepEqual(fs.readFileSync(folderDiskPath), payloadBytes);
+    folderCleanup = path.join(ROOT, 'dev', 'uploads', 'E2E-20270102-ZD');
   } finally {
+    if (folderCleanup) fs.rmSync(folderCleanup, { recursive: true, force: true });
     if (uploadedPath.value && fs.existsSync(uploadedPath.value)) {
       fs.rmSync(uploadedPath.value, { force: true });
       // 尝试清理空的日期目录

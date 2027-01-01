@@ -100,9 +100,10 @@
     user-select: none;
   }
   .btn:active { transform: scale(0.98); opacity: 0.9; }
+  .btn[hidden] { display: none; }
   .btn-primary {
-    min-height: 66px;
-    font-size: 19px;
+    min-height: 60px;
+    font-size: 18px;
     color: #fff;
     background: linear-gradient(135deg, var(--primary), var(--primary-2));
     box-shadow: 0 10px 24px rgba(37, 99, 235, 0.28);
@@ -116,6 +117,14 @@
     min-height: 50px;
   }
   .btn-secondary:active { background: var(--bg); }
+  .btn-inline {
+    width: auto;
+    flex: none;
+    min-height: 50px;
+    padding: 0 18px;
+    font-size: 15px;
+    box-shadow: none;
+  }
   .row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -123,6 +132,157 @@
     margin-top: 12px;
   }
   .btn svg { flex: none; }
+  .step { margin-top: 4px; }
+  .card {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .field-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .field-label.gap { margin-top: 20px; }
+  .scan-input-row { display: flex; gap: 10px; }
+  .text-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+  }
+  .text-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .scan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .scan-status { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .scan-status[data-state="error"] { color: var(--err); }
+  .err-text { margin: 10px 0 0; font-size: 13px; color: var(--err); }
+  .err-text:empty { display: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; }
+  .chip input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .chip span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .chip input:checked + span {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .chip input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .info-card .info-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    font-size: 14px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .info-card .info-row:last-of-type { border-bottom: 0; }
+  .info-row span { color: var(--muted); flex: none; }
+  .info-row b { font-weight: 600; text-align: right; word-break: break-all; }
+  .link-btn {
+    margin-top: 8px;
+    padding: 6px 0;
+    background: none;
+    border: 0;
+    color: var(--primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .stepper button:active { background: var(--bar-bg); }
+  .stepper input {
+    width: 92px;
+    height: 52px;
+    text-align: center;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+  }
+  .stepper .unit-label { color: var(--muted); font-size: 14px; }
+  .step-actions { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .group { margin-top: 22px; }
+  .group-title { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+  .section-card {
+    margin-top: 10px;
+    padding: 12px 12px 6px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .section-name { font-size: 15px; font-weight: 700; }
+  .section-count { flex: none; font-size: 12px; color: var(--muted); }
+  .section-count[data-state="done"] { color: var(--ok); font-weight: 600; }
+  .section-count[data-state="error"] { color: var(--err); font-weight: 600; }
+  .section-count[data-state="busy"] { color: var(--primary); }
+  .section-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .act-btn {
+    min-height: 42px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .act-btn:active { background: var(--bar-bg); }
   .summary {
     margin-top: 22px;
     font-size: 13px;
@@ -131,6 +291,7 @@
     align-items: center;
     gap: 8px;
   }
+  .summary[hidden] { display: none; }
   .summary::before {
     content: "";
     width: 8px;
@@ -149,6 +310,7 @@
     flex-direction: column;
     gap: 10px;
   }
+  .section-card .list:empty { display: none; }
   .item {
     display: flex;
     align-items: center;
@@ -240,48 +402,160 @@
     font-size: 12px;
     color: var(--muted);
   }
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .modal[hidden] { display: none; }
+  .modal-mask { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); }
+  .modal-panel {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    padding: 14px;
+    background: var(--card);
+    color: var(--text);
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 15px;
+  }
+  .modal-close {
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .scan-reader {
+    width: 100%;
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #000;
+    color: #fff;
+    font-size: 13px;
+  }
+  .scan-reader video { width: 100%; height: auto; display: block; }
+  .modal-tip { margin: 10px 2px 2px; font-size: 13px; color: var(--muted); text-align: center; }
 </style>
 </head>
 <body>
 <main class="wrap">
   <header class="hero">
-    <h1>拍照 / 上传</h1>
-    <p>拍一张照片，或从相册、文件中选择，自动保存到云端。</p>
+    <h1>扫码上传</h1>
+    <p id="heroSub">填写柜体信息，按栏目拍照或选择照片，自动保存到云端。</p>
   </header>
 
   <div id="configWarn" class="warn" hidden>
     尚未配置签名服务地址（SIGN_API_URL），请先按 README 完成部署，或使用本地 mock 服务预览。
   </div>
 
-  <section class="actions">
-    <button id="btnCamera" class="btn btn-primary" type="button">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-        <circle cx="12" cy="13" r="4"></circle>
-      </svg>
-      拍照
-    </button>
-    <div class="row">
-      <button id="btnAlbum" class="btn btn-secondary" type="button">从相册选择</button>
-      <button id="btnFile" class="btn btn-secondary" type="button">选择文件</button>
+  <!-- ===================== 第 1 步：柜体信息 ===================== -->
+  <section id="stepInfo" class="step">
+    <div class="card">
+      <label class="field-label" for="cabinetInput">柜体号</label>
+      <div class="scan-input-row">
+        <input id="cabinetInput" class="text-input" type="text" placeholder="输入或扫码获取柜体号"
+               autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40">
+        <button id="btnScanCamera" class="btn btn-secondary btn-inline" type="button">扫码</button>
+      </div>
+      <div class="scan-actions">
+        <button id="btnScanPhoto" class="btn btn-secondary" type="button">从照片识别</button>
+      </div>
+      <p id="scanStatus" class="scan-status" hidden></p>
+
+      <div class="field-label gap">地点</div>
+      <div id="locationGroup" class="chips" role="radiogroup" aria-label="地点">
+        <label class="chip"><input type="radio" name="location" value="ZD"><span>ZD</span></label>
+        <label class="chip"><input type="radio" name="location" value="SFT"><span>SFT</span></label>
+        <label class="chip"><input type="radio" name="location" value="FACTORY"><span>FACTORY</span></label>
+        <label class="chip"><input type="radio" name="location" value="RB"><span>RB</span></label>
+        <label class="chip"><input type="radio" name="location" value="OTHER"><span>OTHER</span></label>
+      </div>
+      <p id="infoError" class="err-text"></p>
+    </div>
+    <div class="step-actions">
+      <button id="btnContinue" class="btn btn-primary" type="button">继续</button>
+    </div>
+    <input id="photoScanInput" type="file" accept="image/*" hidden>
+  </section>
+
+  <!-- ===================== 第 2 步：柜体单元数 ===================== -->
+  <section id="stepUnit" class="step" hidden>
+    <div class="card info-card">
+      <div class="info-row"><span>柜体号</span><b id="infoCabinet"></b></div>
+      <div class="info-row"><span>地点</span><b id="infoLocation"></b></div>
+      <div class="info-row"><span>日期</span><b id="infoDate"></b></div>
+      <div class="info-row"><span>存储目录</span><b id="infoRoot"></b></div>
+    </div>
+    <div class="card">
+      <label class="field-label" for="unitCountInput">柜体单元数</label>
+      <p class="hint">选几就生成几个 UNIT 栏目（UNIT1 ~ UNITn），每个 UNIT 都包含 6 个拍照栏目。</p>
+      <div class="stepper" style="margin-top: 12px;">
+        <button id="unitMinus" type="button" aria-label="减少">−</button>
+        <input id="unitCountInput" type="number" inputmode="numeric" min="1" max="50" value="1" aria-label="柜体单元数">
+        <button id="unitPlus" type="button" aria-label="增加">+</button>
+        <span class="unit-label">个单元</span>
+      </div>
+    </div>
+    <div class="step-actions">
+      <button id="btnStartUpload" class="btn btn-primary" type="button">开始拍照上传</button>
+      <button id="btnBackInfo" class="btn btn-secondary" type="button">返回修改</button>
     </div>
   </section>
 
-  <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
-  <input id="albumInput" type="file" accept="image/*" multiple hidden>
-  <input id="fileInput" type="file" multiple hidden>
+  <!-- ===================== 第 3 步：分栏目拍照上传 ===================== -->
+  <section id="stepUpload" class="step" hidden>
+    <div class="card info-card">
+      <div class="info-row"><span>柜体号</span><b id="upCabinet"></b></div>
+      <div class="info-row"><span>地点</span><b id="upLocation"></b></div>
+      <div class="info-row"><span>单元数</span><b id="upUnits"></b></div>
+      <div class="info-row"><span>存储目录</span><b id="upRoot"></b></div>
+      <button id="btnReset" class="link-btn" type="button">重新填写信息</button>
+    </div>
 
-  <section id="summary" class="summary" hidden>
-    <span id="summaryText"></span>
+    <section id="summary" class="summary" hidden>
+      <span id="summaryText"></span>
+    </section>
+
+    <div id="groups"></div>
+
+    <p class="footer-tip">
+      支持拍照、相册多选、任意文件；单个文件最大 <span id="maxSizeTip"></span>。照片会保存到对应栏目目录。
+    </p>
   </section>
-
-  <section id="list" aria-live="polite"></section>
-
-  <p class="footer-tip">
-    支持拍照、相册多选、任意文件；单个文件最大 <span id="maxSizeTip"></span>。
-  </p>
 </main>
+
+<!-- ===================== 摄像头扫码弹层 ===================== -->
+<div id="scanModal" class="modal" hidden>
+  <div class="modal-mask" id="scanMask"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="扫描条码或二维码">
+    <div class="modal-head">
+      <b>扫描条码 / 二维码</b>
+      <button id="scanClose" class="modal-close" type="button">关闭</button>
+    </div>
+    <div id="scanReader" class="scan-reader"></div>
+    <p id="scanTip" class="modal-tip">将条码或二维码对准取景框</p>
+  </div>
+</div>
 
 <!-- ===================== 配置（部署前修改这里） ===================== -->
 <script>
@@ -305,24 +579,64 @@
   var MAX_SIZE_MB = Number(CFG.MAX_FILE_SIZE_MB) > 0 ? Number(CFG.MAX_FILE_SIZE_MB) : 50;
   var MAX_BYTES = MAX_SIZE_MB * 1024 * 1024;
   var MAX_CONCURRENT = 2;
+  var MAX_UNITS = 50;
+  var SIGN_URL = String(CFG.SIGN_API_URL || '').trim();
+  // 柜体号允许的字符：中文、字母、数字、下划线、连字符、点、空格、括号
+  var CABINET_RE = /^[\w\u4e00-\u9fff.()（）\- ]{1,40}$/;
 
   var els = {
-    btnCamera: document.getElementById('btnCamera'),
-    btnAlbum: document.getElementById('btnAlbum'),
-    btnFile: document.getElementById('btnFile'),
-    cameraInput: document.getElementById('cameraInput'),
-    albumInput: document.getElementById('albumInput'),
-    fileInput: document.getElementById('fileInput'),
     configWarn: document.getElementById('configWarn'),
+    heroSub: document.getElementById('heroSub'),
+    stepInfo: document.getElementById('stepInfo'),
+    stepUnit: document.getElementById('stepUnit'),
+    stepUpload: document.getElementById('stepUpload'),
+    cabinetInput: document.getElementById('cabinetInput'),
+    btnScanCamera: document.getElementById('btnScanCamera'),
+    btnScanPhoto: document.getElementById('btnScanPhoto'),
+    scanStatus: document.getElementById('scanStatus'),
+    photoScanInput: document.getElementById('photoScanInput'),
+    infoError: document.getElementById('infoError'),
+    btnContinue: document.getElementById('btnContinue'),
+    infoCabinet: document.getElementById('infoCabinet'),
+    infoLocation: document.getElementById('infoLocation'),
+    infoDate: document.getElementById('infoDate'),
+    infoRoot: document.getElementById('infoRoot'),
+    unitCountInput: document.getElementById('unitCountInput'),
+    unitMinus: document.getElementById('unitMinus'),
+    unitPlus: document.getElementById('unitPlus'),
+    btnStartUpload: document.getElementById('btnStartUpload'),
+    btnBackInfo: document.getElementById('btnBackInfo'),
+    upCabinet: document.getElementById('upCabinet'),
+    upLocation: document.getElementById('upLocation'),
+    upUnits: document.getElementById('upUnits'),
+    upRoot: document.getElementById('upRoot'),
+    btnReset: document.getElementById('btnReset'),
     summary: document.getElementById('summary'),
     summaryText: document.getElementById('summaryText'),
-    list: document.getElementById('list'),
+    groups: document.getElementById('groups'),
     maxSizeTip: document.getElementById('maxSizeTip'),
+    scanModal: document.getElementById('scanModal'),
+    scanMask: document.getElementById('scanMask'),
+    scanClose: document.getElementById('scanClose'),
+    scanReader: document.getElementById('scanReader'),
+    scanTip: document.getElementById('scanTip'),
   };
 
+  // ---------- 全局状态 ----------
+  var state = { cabinet: '', location: '', date: '', root: '', unitCount: 1 };
   var tasks = [];
+  var sections = [];
   var seq = 0;
   var activeCount = 0;
+
+  // ---------- 工具函数 ----------
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  /** 北京时间日期 YYYYMMDD */
+  function beijingDateStr(d) {
+    var t = new Date((d || new Date()).getTime() + 8 * 3600 * 1000);
+    return String(t.getUTCFullYear()) + pad2(t.getUTCMonth() + 1) + pad2(t.getUTCDate());
+  }
 
   function formatSize(bytes) {
     if (!(bytes >= 0)) return '';
@@ -330,6 +644,19 @@
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
     if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
     return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+  }
+
+  function vibrate(ms) {
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms || 30); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function showStep(name) {
+    els.stepInfo.hidden = name !== 'info';
+    els.stepUnit.hidden = name !== 'unit';
+    els.stepUpload.hidden = name !== 'upload';
+    window.scrollTo(0, 0);
   }
 
   function statusText(task) {
@@ -341,6 +668,516 @@
       case 'error': return '失败：' + (task.error || '上传失败');
       default: return '';
     }
+  }
+
+  // ============================================================
+  //  第 1 步：柜体信息
+  // ============================================================
+  function setScanStatus(text, isError) {
+    if (!text) {
+      els.scanStatus.hidden = true;
+      els.scanStatus.textContent = '';
+      delete els.scanStatus.dataset.state;
+      return;
+    }
+    els.scanStatus.hidden = false;
+    els.scanStatus.textContent = text;
+    if (isError) els.scanStatus.dataset.state = 'error';
+    else delete els.scanStatus.dataset.state;
+  }
+
+  function readInfo() {
+    var cabinet = els.cabinetInput.value.trim();
+    if (!cabinet) return { error: '请先填写或扫码获取柜体号' };
+    if (!CABINET_RE.test(cabinet)) return { error: '柜体号只能包含中文、字母、数字和 - _ . 空格 括号' };
+    var checked = document.querySelector('input[name="location"]:checked');
+    if (!checked) return { error: '请选择地点' };
+    return { cabinet: cabinet, location: checked.value };
+  }
+
+  function fillUnitStep() {
+    els.infoCabinet.textContent = state.cabinet;
+    els.infoLocation.textContent = state.location;
+    els.infoDate.textContent = state.date;
+    els.infoRoot.textContent = state.root;
+    setUnitCount(getUnitCount());
+  }
+
+  function getUnitCount() {
+    var n = parseInt(els.unitCountInput.value, 10);
+    if (!Number.isFinite(n) || n < 1) n = 1;
+    if (n > MAX_UNITS) n = MAX_UNITS;
+    return n;
+  }
+
+  function setUnitCount(n) {
+    n = Math.max(1, Math.min(MAX_UNITS, n));
+    els.unitCountInput.value = String(n);
+  }
+
+  els.btnContinue.addEventListener('click', function () {
+    var info = readInfo();
+    if (info.error) {
+      els.infoError.textContent = info.error;
+      return;
+    }
+    els.infoError.textContent = '';
+    state.cabinet = info.cabinet;
+    state.location = info.location;
+    state.date = beijingDateStr();
+    state.root = state.cabinet + '-' + state.date + '-' + state.location;
+    fillUnitStep();
+    showStep('unit');
+  });
+
+  els.cabinetInput.addEventListener('input', function () {
+    if (els.infoError.textContent) els.infoError.textContent = '';
+  });
+
+  els.unitMinus.addEventListener('click', function () { setUnitCount(getUnitCount() - 1); });
+  els.unitPlus.addEventListener('click', function () { setUnitCount(getUnitCount() + 1); });
+  els.unitCountInput.addEventListener('change', function () { setUnitCount(getUnitCount()); });
+
+  els.btnBackInfo.addEventListener('click', function () { showStep('info'); });
+
+  els.btnStartUpload.addEventListener('click', function () {
+    state.unitCount = getUnitCount();
+    renderUpload();
+    showStep('upload');
+  });
+
+  els.btnReset.addEventListener('click', function () {
+    if (tasks.length && !window.confirm('重新填写会清空当前照片列表（已上传到云端的照片不受影响），确定吗？')) {
+      return;
+    }
+    tasks.forEach(function (t) {
+      if (t.previewUrl) URL.revokeObjectURL(t.previewUrl);
+    });
+    tasks = [];
+    sections = [];
+    seq = 0;
+    els.groups.innerHTML = '';
+    els.summary.hidden = true;
+    setUnitCount(state.unitCount);
+    showStep('info');
+  });
+
+  // ============================================================
+  //  扫码 / 照片识别
+  // ============================================================
+  var SCANNER_CDNS = [
+    'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+    'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+    'https://cdn.staticfile.net/html5-qrcode/2.3.8/html5-qrcode.min.js',
+  ];
+  var scannerLibPromise = null;
+
+  function loadScannerLib() {
+    if (window.Html5Qrcode) return Promise.resolve(window.Html5Qrcode);
+    if (scannerLibPromise) return scannerLibPromise;
+    scannerLibPromise = new Promise(function (resolve, reject) {
+      var i = 0;
+      function tryNext() {
+        if (window.Html5Qrcode) return resolve(window.Html5Qrcode);
+        if (i >= SCANNER_CDNS.length) {
+          scannerLibPromise = null;
+          reject(new Error('扫码组件加载失败，请检查网络后重试，或手动输入柜体号'));
+          return;
+        }
+        var url = SCANNER_CDNS[i++];
+        var s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        s.onload = function () {
+          if (window.Html5Qrcode) resolve(window.Html5Qrcode);
+          else tryNext();
+        };
+        s.onerror = function () { s.remove(); tryNext(); };
+        document.head.appendChild(s);
+      }
+      tryNext();
+    });
+    return scannerLibPromise;
+  }
+
+  /** 浏览器原生 BarcodeDetector（支持的设备上用，速度快、无需联网） */
+  function createNativeDetector() {
+    if (!('BarcodeDetector' in window)) return Promise.resolve(null);
+    try {
+      return Promise.resolve(window.BarcodeDetector.getSupportedFormats()).then(function (supported) {
+        var want = ['qr_code', 'code_128', 'code_39', 'code_93', 'ean_13', 'ean_8',
+          'itf', 'codabar', 'upc_a', 'upc_e', 'data_matrix', 'aztec', 'pdf417'];
+        var formats = want.filter(function (f) { return supported.indexOf(f) >= 0; });
+        if (!formats.length) return null;
+        return new window.BarcodeDetector({ formats: formats });
+      }).catch(function () { return null; });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  var scanState = { active: false, stream: null, zx: null, timer: null };
+
+  function stopLiveScan() {
+    scanState.active = false;
+    if (scanState.timer) {
+      clearTimeout(scanState.timer);
+      scanState.timer = null;
+    }
+    if (scanState.stream) {
+      scanState.stream.getTracks().forEach(function (t) { t.stop(); });
+      scanState.stream = null;
+    }
+    var zx = scanState.zx;
+    scanState.zx = null;
+    if (zx) {
+      try {
+        zx.stop().then(function () {
+          try { zx.clear(); } catch (e) { /* ignore */ }
+        }, function () { /* ignore */ });
+      } catch (e) { /* ignore */ }
+    }
+    els.scanReader.innerHTML = '';
+  }
+
+  function applyScannedText(text) {
+    var val = String(text || '').trim();
+    if (!val) return;
+    els.cabinetInput.value = val;
+    els.infoError.textContent = '';
+    if (!CABINET_RE.test(val)) {
+      els.infoError.textContent = '识别到「' + val + '」，但含有不允许的字符，请手动修改';
+    } else {
+      setScanStatus('已识别：' + val);
+    }
+    vibrate(40);
+  }
+
+  function onScanSuccess(text) {
+    stopLiveScan();
+    els.scanModal.hidden = true;
+    applyScannedText(text);
+  }
+
+  function openScanModal() {
+    if (scanState.active) return;
+    els.scanModal.hidden = false;
+    els.scanReader.innerHTML = '';
+    els.scanTip.textContent = '正在打开摄像头…';
+    scanState.active = true;
+    startLiveScan().catch(function (err) {
+      if (!scanState.active) return;
+      els.scanReader.innerHTML = '';
+      els.scanTip.textContent = (err && err.message) || '无法打开摄像头';
+    });
+  }
+
+  function closeScanModal() {
+    stopLiveScan();
+    els.scanModal.hidden = true;
+  }
+
+  function startLiveScan() {
+    return createNativeDetector().then(function (detector) {
+      if (!scanState.active) return null;
+      if (detector) return startNativeLive(detector);
+      return loadScannerLib().then(function (Html5Qrcode) {
+        if (!scanState.active) return null;
+        return startZxLive(Html5Qrcode);
+      });
+    });
+  }
+
+  function startNativeLive(detector) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return Promise.reject(new Error('当前浏览器不支持调用摄像头，请用「本地照片识别」或手动输入'));
+    }
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    }).then(function (stream) {
+      if (!scanState.active) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
+      scanState.stream = stream;
+      var video = document.createElement('video');
+      video.playsInline = true;
+      video.muted = true;
+      video.setAttribute('playsinline', '');
+      video.srcObject = stream;
+      els.scanReader.innerHTML = '';
+      els.scanReader.appendChild(video);
+      els.scanTip.textContent = '将条码或二维码对准取景框';
+      return video.play().then(function () {
+        function tick() {
+          if (!scanState.active) return;
+          detector.detect(video).then(function (codes) {
+            if (!scanState.active) return;
+            if (codes && codes.length && codes[0].rawValue) {
+              onScanSuccess(codes[0].rawValue);
+              return;
+            }
+            scanState.timer = setTimeout(tick, 180);
+          }).catch(function () {
+            if (scanState.active) scanState.timer = setTimeout(tick, 300);
+          });
+        }
+        tick();
+      });
+    }, function () {
+      throw new Error('无法打开摄像头：请允许相机权限（需 HTTPS 访问），或使用本地照片识别 / 手动输入');
+    });
+  }
+
+  function startZxLive(Html5Qrcode) {
+    return new Promise(function (resolve, reject) {
+      els.scanReader.innerHTML = '';
+      var zx;
+      try {
+        zx = new Html5Qrcode('scanReader', { verbose: false });
+      } catch (e) {
+        reject(new Error('扫码组件初始化失败'));
+        return;
+      }
+      scanState.zx = zx;
+      els.scanTip.textContent = '将条码或二维码对准取景框';
+      zx.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: function (vw, vh) {
+            var s = Math.floor(Math.min(vw, vh) * 0.72);
+            return { width: Math.max(120, s), height: Math.max(120, s) };
+          },
+        },
+        function (decodedText) {
+          if (scanState.active) onScanSuccess(decodedText);
+        },
+        function () { /* 每帧未识别到条码时的回调，忽略 */ }
+      ).then(resolve, function () {
+        scanState.zx = null;
+        reject(new Error('无法打开摄像头：请允许相机权限（需 HTTPS 访问），或使用本地照片识别 / 手动输入'));
+      });
+    });
+  }
+
+  /** 从本地照片识别条码 / 二维码 */
+  function handlePhotoScan(file) {
+    if (!file) return;
+    setScanStatus('正在识别照片…');
+    function finish(text) {
+      if (text) {
+        applyScannedText(text);
+        if (CABINET_RE.test(String(text).trim())) {
+          setScanStatus('已从照片识别：' + String(text).trim());
+        }
+      } else {
+        setScanStatus('未在照片中识别到条码或二维码，请换一张更清晰的照片或手动输入', true);
+      }
+    }
+    createNativeDetector().then(function (detector) {
+      if (!detector) throw new Error('no-native');
+      return createImageBitmap(file).then(function (bmp) {
+        return detector.detect(bmp).then(function (codes) {
+          if (bmp.close) bmp.close();
+          if (codes && codes.length && codes[0].rawValue) return codes[0].rawValue;
+          throw new Error('no-native');
+        });
+      });
+    }).catch(function () {
+      // 退回到 html5-qrcode 识别照片
+      return loadScannerLib().then(function (Html5Qrcode) {
+        var tmpId = 'photoScanTmp';
+        var old = document.getElementById(tmpId);
+        if (old) old.remove();
+        var tmp = document.createElement('div');
+        tmp.id = tmpId;
+        tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:280px;height:280px;overflow:hidden;';
+        document.body.appendChild(tmp);
+        var zx = new Html5Qrcode(tmpId, { verbose: false });
+        return zx.scanFile(file, false).then(function (text) {
+          try { zx.clear(); } catch (e) { /* ignore */ }
+          tmp.remove();
+          return text;
+        }, function () {
+          try { zx.clear(); } catch (e) { /* ignore */ }
+          tmp.remove();
+          return '';
+        });
+      });
+    }).then(finish, function (err) {
+      setScanStatus((err && err.message) || '照片识别失败，请重试或手动输入', true);
+    });
+  }
+
+  els.btnScanCamera.addEventListener('click', openScanModal);
+  els.btnScanPhoto.addEventListener('click', function () { els.photoScanInput.click(); });
+  els.scanClose.addEventListener('click', closeScanModal);
+  els.scanMask.addEventListener('click', closeScanModal);
+  els.photoScanInput.addEventListener('change', function () {
+    handlePhotoScan(els.photoScanInput.files && els.photoScanInput.files[0]);
+    els.photoScanInput.value = '';
+  });
+
+  // ============================================================
+  //  第 3 步：分栏目拍照上传
+  // ============================================================
+  function buildGroupSpecs(unitCount) {
+    var groups = [];
+    groups.push({
+      title: '1. 柜体前后左右',
+      sections: [
+        { title: '1.1 正面', folder: '1-柜体前后左右/1.1-正面' },
+        { title: '1.2 背面', folder: '1-柜体前后左右/1.2-背面' },
+        { title: '1.3 左面', folder: '1-柜体前后左右/1.3-左面' },
+        { title: '1.4 右面', folder: '1-柜体前后左右/1.4-右面' },
+      ],
+    });
+    for (var k = 1; k <= unitCount; k++) {
+      var unit = 'UNIT' + k;
+      groups.push({
+        title: '2. ' + unit,
+        sections: [
+          { title: '2.1 ' + unit + '低压箱二次线', folder: '2-' + unit + '/2.1-' + unit + '低压箱二次线' },
+          { title: '2.2 正面', folder: '2-' + unit + '/2.2-正面' },
+          { title: '2.3 电缆室', folder: '2-' + unit + '/2.3-电缆室' },
+          { title: '2.4 电缆室pt和ct', folder: '2-' + unit + '/2.4-电缆室pt和ct' },
+          { title: '2.5 顶部', folder: '2-' + unit + '/2.5-顶部' },
+          { title: '2.6 顶部ct和pt', folder: '2-' + unit + '/2.6-顶部ct和pt' },
+        ],
+      });
+    }
+    groups.push({
+      title: '3. 其他',
+      sections: [
+        { title: '3. 其他', folder: '3-其他' },
+      ],
+    });
+    return groups;
+  }
+
+  function renderUpload() {
+    els.upCabinet.textContent = state.cabinet;
+    els.upLocation.textContent = state.location;
+    els.upUnits.textContent = state.unitCount + ' 个（UNIT1 ~ UNIT' + state.unitCount + '）';
+    els.upRoot.textContent = state.root;
+    els.groups.innerHTML = '';
+    sections = [];
+
+    var specs = buildGroupSpecs(state.unitCount);
+    specs.forEach(function (g) {
+      var groupEl = document.createElement('div');
+      groupEl.className = 'group';
+      var title = document.createElement('h2');
+      title.className = 'group-title';
+      title.textContent = g.title;
+      groupEl.appendChild(title);
+      g.sections.forEach(function (spec) {
+        var section = createSection(spec);
+        sections.push(section);
+        groupEl.appendChild(section.card);
+      });
+      els.groups.appendChild(groupEl);
+    });
+    updateSummary();
+  }
+
+  function createSection(spec) {
+    var section = {
+      title: spec.title,
+      folder: state.root + '/' + spec.folder,
+      tasks: [],
+      card: null,
+      countEl: null,
+      listEl: null,
+    };
+
+    var card = document.createElement('div');
+    card.className = 'section-card';
+
+    var head = document.createElement('div');
+    head.className = 'section-head';
+    var name = document.createElement('div');
+    name.className = 'section-name';
+    name.textContent = spec.title;
+    var count = document.createElement('div');
+    count.className = 'section-count';
+    head.appendChild(name);
+    head.appendChild(count);
+
+    var actions = document.createElement('div');
+    actions.className = 'section-actions';
+
+    var list = document.createElement('ul');
+    list.className = 'list';
+
+    var camInput = document.createElement('input');
+    camInput.type = 'file';
+    camInput.accept = 'image/*';
+    camInput.setAttribute('capture', 'environment');
+    camInput.hidden = true;
+
+    var albumInput = document.createElement('input');
+    albumInput.type = 'file';
+    albumInput.accept = 'image/*';
+    albumInput.multiple = true;
+    albumInput.hidden = true;
+
+    var fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.multiple = true;
+    fileInput.hidden = true;
+
+    function addAction(label, input) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'act-btn';
+      b.textContent = label;
+      b.addEventListener('click', function () { input.click(); });
+      actions.appendChild(b);
+    }
+
+    function bindInput(input) {
+      input.addEventListener('change', function () {
+        addFiles(section, input.files);
+        input.value = '';
+      });
+    }
+
+    addAction('拍照', camInput);
+    addAction('相册', albumInput);
+    addAction('文件', fileInput);
+    bindInput(camInput);
+    bindInput(albumInput);
+    bindInput(fileInput);
+
+    card.appendChild(head);
+    card.appendChild(actions);
+    card.appendChild(list);
+    card.appendChild(camInput);
+    card.appendChild(albumInput);
+    card.appendChild(fileInput);
+
+    section.card = card;
+    section.countEl = count;
+    section.listEl = list;
+    updateSectionCount(section);
+    return section;
+  }
+
+  function updateSectionCount(section) {
+    var total = section.tasks.length;
+    var done = 0;
+    var failed = 0;
+    section.tasks.forEach(function (t) {
+      if (t.status === 'success') done++;
+      else if (t.status === 'error') failed++;
+    });
+    var text = total === 0 ? '未上传' : ('已传 ' + done + ' / ' + total);
+    if (failed > 0) text += ' · 失败 ' + failed;
+    section.countEl.textContent = text;
+    section.countEl.dataset.state = total === 0 ? '' : (failed > 0 ? 'error' : (done === total ? 'done' : 'busy'));
   }
 
   function createTaskElement(task) {
@@ -413,11 +1250,13 @@
 
   function updateTask(task) {
     var refs = task.el;
-    if (!refs) return;
-    refs.item.dataset.status = task.status;
-    refs.status.textContent = statusText(task);
-    refs.barFill.style.width = (task.status === 'success' ? 100 : task.progress) + '%';
-    refs.retry.hidden = task.status !== 'error' || task.retryable === false;
+    if (refs) {
+      refs.item.dataset.status = task.status;
+      refs.status.textContent = statusText(task);
+      refs.barFill.style.width = (task.status === 'success' ? 100 : task.progress) + '%';
+      refs.retry.hidden = task.status !== 'error' || task.retryable === false;
+    }
+    if (task.section) updateSectionCount(task.section);
     updateSummary();
   }
 
@@ -439,7 +1278,7 @@
     els.summary.dataset.state = failed > 0 ? 'error' : (done === total ? 'done' : 'busy');
   }
 
-  function addFiles(fileList) {
+  function addFiles(section, fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
 
@@ -453,6 +1292,8 @@
         progress: 0,
         error: '',
         key: '',
+        section: section,
+        folder: section.folder,
         el: null,
       };
       if (file.size > MAX_BYTES) {
@@ -461,7 +1302,8 @@
         task.retryable = false;
       }
       tasks.push(task);
-      els.list.appendChild(createTaskElement(task));
+      section.tasks.push(task);
+      section.listEl.appendChild(createTaskElement(task));
       updateTask(task);
     });
 
@@ -485,13 +1327,12 @@
   }
 
   function onFinished() {
-    activeCount--;
+    if (activeCount > 0) activeCount--;
     pump();
   }
 
   function runTask(task) {
-    var signUrl = String(CFG.SIGN_API_URL || '').trim();
-    if (!signUrl) {
+    if (!SIGN_URL) {
       task.status = 'error';
       task.error = '未配置签名服务地址（SIGN_API_URL）';
       updateTask(task);
@@ -503,13 +1344,14 @@
 
     updateTask(task);
 
-    return fetch(signUrl, {
+    return fetch(SIGN_URL, {
       method: 'POST',
       headers: headers,
       body: JSON.stringify({
         filename: task.file.name || 'file',
         contentType: task.file.type || 'application/octet-stream',
         size: task.file.size,
+        folder: task.folder,
       }),
     }).then(function (res) {
       return res.json().catch(function () { return null; }).then(function (data) {
@@ -555,9 +1397,7 @@
       task.status = 'success';
       task.progress = 100;
       updateTask(task);
-      if (navigator.vibrate) {
-        try { navigator.vibrate(30); } catch (e) { /* ignore */ }
-      }
+      vibrate(30);
     }).catch(function (err) {
       task.status = 'error';
       task.error = (err && err.message) || '上传失败';
@@ -565,22 +1405,12 @@
     });
   }
 
-  function bindPicker(btn, input) {
-    btn.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function () {
-      addFiles(input.files);
-      input.value = '';
-    });
-  }
-
-  bindPicker(els.btnCamera, els.cameraInput);
-  bindPicker(els.btnAlbum, els.albumInput);
-  bindPicker(els.btnFile, els.fileInput);
-
+  // ---------- 初始化 ----------
   els.maxSizeTip.textContent = MAX_SIZE_MB + 'MB';
-  if (!String(CFG.SIGN_API_URL || '').trim()) {
+  if (!SIGN_URL) {
     els.configWarn.hidden = false;
   }
+  showStep('info');
 })();
 </script>
 </body>
