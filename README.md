@@ -1,7 +1,7 @@
 # 扫码上传（拍照 / 相册 / 文件 → 腾讯云 COS）
 
 手机扫二维码打开一个网页，直接**拍照**或从**相册 / 文件**中选择，文件由浏览器直传到腾讯云 COS 保存。
-网页是纯静态单文件（`index.html`，推荐托管在腾讯云 **EdgeOne Pages**：免费、国内可直连、免备案；
+网页是纯静态单文件（`index.html`，推荐托管在腾讯云 **CloudBase 静态网站托管**：免费、国内可直连；
 GitHub Pages 可作备用），腾讯云 SCF 云函数负责签发上传地址（SecretKey 永远不出现在前端）。
 
 > 注意：不要把 SCF 函数 URL 直接当网页地址用。腾讯云对默认域名有合规限制，从中国大陆访问
@@ -9,7 +9,7 @@ GitHub Pages 可作备用），腾讯云 SCF 云函数负责签发上传地址�
 > 不会渲染页面（绑定了已备案自定义域名才不受此限制）。
 
 ```
-手机扫码 → 静态网页（EdgeOne Pages / GitHub Pages 上的 index.html）
+手机扫码 → 静态网页（CloudBase 静态托管 / GitHub Pages 上的 index.html）
               │  ① POST /  （函数 URL，要一个上传地址）
               ▼
       腾讯云 SCF 云函数 (server/scf-sign/index.js)   ← 只有它持有 COS SecretKey
@@ -162,7 +162,22 @@ curl -X PUT -H 'Content-Type: image/jpeg' --data-binary @test.jpg '<上面返回
 
 ### 3. 部署网页
 
-#### 3A. 推荐：腾讯云 EdgeOne Pages（免费、国内稳定、免备案）
+#### 3A. 推荐：腾讯云 CloudBase 静态网站托管（免费、国内可直连、免备案）
+
+1. 打开 [CloudBase 控制台](https://console.cloud.tencent.com/tcb) → 新建环境（计费方式选按量计费，个人用量基本免费）。
+2. 本地构建页面：`SIGN_API_URL=https://xxxxxx.ap-guangzhou.tencentscf.com npm run build:pages`，产物在 `dist/index.html`。
+3. 进入环境 → **静态网站托管 → 文件管理** → 上传 `dist/index.html` 到根目录。
+4. 在 **基础配置** 里找到默认域名 `https://xxxx-xxxx.tcloudbaseapp.com`。国内打开时腾讯可能先显示一个
+   访问提示中间页，点「继续访问」即可。
+5. 两个跨域要配：
+   - **COS CORS 来源** 加上 `https://xxxx-xxxx.tcloudbaseapp.com`（否则 PUT 上传被拦截）；
+   - 仓库 Variable `ALLOWED_ORIGIN` 加上同一个 Origin（否则签名 POST 被拦截），改完手动 Run 一次 **Deploy SCF**。
+6. 更新页面：重新 `npm run build:pages` 后到「文件管理」覆盖上传 `index.html`。
+
+> 注意：EdgeOne Makers 的默认域名是带时间签名的预览链接（约 3 小时过期，大陆访问返回 401），
+> 不绑定自定义域名不能长期公开访问。
+
+#### 3B. 备选：腾讯云 EdgeOne Pages（需绑定自定义域名长期使用）
 
 1. 打开 [EdgeOne Pages 控制台](https://console.cloud.tencent.com/edgeone/pages) → **创建项目** → **导入 Git 仓库** →
    授权并选择本仓库（`lyjlxw9492/scan-upload`）。
@@ -175,7 +190,7 @@ curl -X PUT -H 'Content-Type: image/jpeg' --data-binary @test.jpg '<上面返回
 4. 把该默认域名的 Origin（`https://<项目名>.edgeone.app`）加进 COS 的 CORS 来源（见下一步），否则上传会被浏览器拦截。
 5. 之后 push 到 `main`，EdgeOne Pages 会自动重新构建发布。
 
-#### 3B. 备用：GitHub Pages
+#### 3C. 备用：GitHub Pages
 
 1. 修改 [index.html](index.html) 顶部的配置（在文件靠下的 `<script>window.CONFIG = {...}</script>` 处）：
 
