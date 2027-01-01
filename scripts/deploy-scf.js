@@ -285,7 +285,6 @@ async function deploy(env, options) {
     await client.UpdateFunctionConfiguration({
       FunctionName: plan.functionName,
       Namespace: plan.namespace,
-      Handler: plan.handler,
       Timeout: plan.timeout,
       Environment: { Variables: plan.variables },
     });
