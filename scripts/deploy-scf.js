@@ -257,14 +257,27 @@ async function deploy(env, options) {
     });
   }
 
-  // 等待函数恢复 Active（最多 60 秒）
+  // 等待函数进入 Active / 失败状态（最多 60 秒）
   let status = '';
+  let last = null;
   const deadline = Date.now() + 60000;
   for (;;) {
-    const res = await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
-    status = res.Status || '';
-    if (!status || status === 'Active' || Date.now() > deadline) break;
+    last = await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
+    status = last.Status || '';
+    if (!status || status === 'Active' || /Failed$/i.test(status) || Date.now() > deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+
+  if ((status && status !== 'Active') || last.CodeError) {
+    const reasons = Array.isArray(last.StatusReasons) ? last.StatusReasons : [];
+    const detail = [
+      last.StatusDesc,
+      ...reasons.map((r) => `${r.ErrorCode || ''} ${r.ErrorMessage || ''}`.trim()),
+      last.CodeError ? 'CodeError: ' + last.CodeError : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
+    throw new Error(`云函数状态异常：${status || '未知'}${detail ? '（' + detail + '）' : ''}`);
   }
 
   log(
