@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'server/scf-sign/**'
+      - 'index.html'
       - 'scripts/deploy-scf.js'
       - 'package.json'
       - 'package-lock.json'

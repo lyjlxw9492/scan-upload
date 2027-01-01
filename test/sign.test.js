@@ -22,6 +22,7 @@ const ROOT = path.resolve(__dirname, '..');
 const ENV_KEYS = [
   'COS_SECRET_ID', 'COS_SECRET_KEY', 'COS_BUCKET', 'COS_REGION', 'COS_PREFIX',
   'COS_ENDPOINT', 'ALLOWED_ORIGIN', 'UPLOAD_PASSCODE', 'URL_EXPIRES', 'MAX_FILE_SIZE_MB',
+  'SIGN_API_URL',
 ];
 
 function withEnv(overrides, fn) {
@@ -165,11 +166,11 @@ test('云函数 main：OPTIONS / 非 POST / 非法 JSON', async () => {
     const opt = await sign.main(postEvent({}, { origin: 'https://foo.github.io' }, 'OPTIONS'), {});
     assert.equal(opt.statusCode, 204);
     assert.equal(opt.headers['Access-Control-Allow-Origin'], '*');
-    assert.equal(opt.headers['Access-Control-Allow-Methods'], 'POST, OPTIONS');
+    assert.equal(opt.headers['Access-Control-Allow-Methods'], 'GET, POST, OPTIONS');
     assert.match(opt.headers['Access-Control-Allow-Headers'], /x-upload-passcode/);
 
-    const get = await sign.main(postEvent({}, {}, 'GET'), {});
-    assert.equal(get.statusCode, 405);
+    const put = await sign.main(postEvent({}, {}, 'PUT'), {});
+    assert.equal(put.statusCode, 405);
 
     const bad = await sign.main(postEvent('{not json'), {});
     assert.equal(bad.statusCode, 400);
@@ -196,6 +197,74 @@ test('云函数 main：OPTIONS / 非 POST / 非法 JSON', async () => {
     assert.equal(b64.statusCode, 200);
     assert.match(JSON.parse(b64.body).key, /\.png$/);
   });
+});
+
+test('云函数 main：GET / 返回上传网页并注入配置', async () => {
+  await withEnv(
+    Object.assign({}, BASE_ENV, {
+      UPLOAD_PASSCODE: 'p@ss<1>',
+      MAX_FILE_SIZE_MB: '30',
+    }),
+    async () => {
+      const getEvent = (p, headers, method) => ({
+        httpMethod: method || 'GET',
+        path: p || '/',
+        headers: headers || {},
+        body: '',
+      });
+
+      const res = await sign.main(
+        getEvent('/', { host: '1539799175-bqqsrv4c8t.ap-guangzhou.tencentscf.com' }),
+        {}
+      );
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.headers['Content-Type'], 'text/html; charset=utf-8');
+      assert.equal(res.headers['Content-Disposition'], 'inline');
+      assert.ok(!res.body.includes(sign.PAGE_MARKER), '标记应被替换');
+      assert.ok(
+        res.body.includes(
+          '"SIGN_API_URL":"https://1539799175-bqqsrv4c8t.ap-guangzhou.tencentscf.com"'
+        )
+      );
+      assert.ok(res.body.includes('"MAX_FILE_SIZE_MB":30'));
+      assert.ok(res.body.includes('"PASSCODE":"p@ss\\u003c1>"'));
+      // 页面仍包含主脚本
+      assert.match(res.body, /capture="environment"/);
+
+      // /index.html 同样返回页面；其他路径 404
+      const index = await sign.main(getEvent('/index.html', { host: 'x.example.com' }), {});
+      assert.equal(index.statusCode, 200);
+      const notFound = await sign.main(getEvent('/foo', {}), {});
+      assert.equal(notFound.statusCode, 404);
+
+      // HEAD 返回空 body；缺 host 时退回相对地址 '/'
+      const head = await sign.main(getEvent('/', {}, 'HEAD'), {});
+      assert.equal(head.statusCode, 200);
+      assert.equal(head.body, '');
+      const noHost = await sign.main(getEvent('/', {}), {});
+      assert.ok(noHost.body.includes('"SIGN_API_URL":"/"'));
+
+      // SIGN_API_URL 环境变量优先
+      await withEnv(
+        Object.assign({}, BASE_ENV, { SIGN_API_URL: 'https://custom.example.com' }),
+        async () => {
+          const custom = await sign.main(getEvent('/', { host: 'ignored.example.com' }), {});
+          assert.ok(custom.body.includes('"SIGN_API_URL":"https://custom.example.com"'));
+        }
+      );
+    }
+  );
+});
+
+test('renderPage：配置里的 < 被转义', () => {
+  const html = sign.renderPage(
+    `<script>window.CONFIG = {};</script>${sign.PAGE_MARKER}`,
+    { publicUrl: '', passcode: '</script><x>', maxFileSizeMb: 50 },
+    'h.example.com',
+    'https'
+  );
+  assert.ok(!html.includes('</script><x>'));
+  assert.ok(html.includes('"PASSCODE":"\\u003c/script>\\u003cx>"'));
 });
 
 test('云函数 main：正常返回预签名 URL', async () => {
@@ -353,24 +422,31 @@ test('scripts/deploy-scf.js：配置校验与部署计划', () => {
 test('scripts/deploy-scf.js：ZIP 打包内容正确可解压', () => {
   const zip = deployScf.packSource();
   assert.equal(zip.readUInt32LE(0), 0x04034b50);
-  // 末尾 EOCD：条目数 = 2
+  // 末尾 EOCD：条目数 = 3（index.js / package.json / index.html）
   const eocdOffset = zip.length - 22;
   assert.equal(zip.readUInt32LE(eocdOffset), 0x06054b50);
-  assert.equal(zip.readUInt16LE(eocdOffset + 10), 2);
+  assert.equal(zip.readUInt16LE(eocdOffset + 10), 3);
 
-  // 解析第一个条目（index.js）并解压比对
-  const method = zip.readUInt16LE(8);
-  const compSize = zip.readUInt32LE(18);
-  const size = zip.readUInt32LE(22);
-  const nameLen = zip.readUInt16LE(26);
-  const extraLen = zip.readUInt16LE(28);
-  const name = zip.toString('utf8', 30, 30 + nameLen);
-  const dataStart = 30 + nameLen + extraLen;
-  const compressed = zip.subarray(dataStart, dataStart + compSize);
-  const data = method === 8 ? zlib.inflateRawSync(compressed) : compressed;
-  assert.equal(name, 'index.js');
-  assert.equal(data.length, size);
-  assert.deepEqual(data, fs.readFileSync(path.join(ROOT, 'server', 'scf-sign', 'index.js')));
+  // 依次解析本地文件头并解压比对
+  const files = {};
+  let offset = 0;
+  while (zip.readUInt32LE(offset) === 0x04034b50) {
+    const method = zip.readUInt16LE(offset + 8);
+    const compSize = zip.readUInt32LE(offset + 18);
+    const size = zip.readUInt32LE(offset + 22);
+    const nameLen = zip.readUInt16LE(offset + 26);
+    const extraLen = zip.readUInt16LE(offset + 28);
+    const name = zip.toString('utf8', offset + 30, offset + 30 + nameLen);
+    const dataStart = offset + 30 + nameLen + extraLen;
+    const compressed = zip.subarray(dataStart, dataStart + compSize);
+    const data = method === 8 ? zlib.inflateRawSync(compressed) : compressed;
+    assert.equal(data.length, size);
+    files[name] = data;
+    offset = dataStart + compSize;
+  }
+  assert.deepEqual(Object.keys(files).sort(), ['index.html', 'index.js', 'package.json']);
+  assert.deepEqual(files['index.js'], fs.readFileSync(path.join(ROOT, 'server', 'scf-sign', 'index.js')));
+  assert.deepEqual(files['index.html'], fs.readFileSync(path.join(ROOT, 'index.html')));
 });
 
 test('scripts/deploy-scf.js：dry-run 不调用腾讯云 API', async () => {

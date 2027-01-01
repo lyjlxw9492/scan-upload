@@ -23,7 +23,12 @@ const zlib = require('node:zlib');
 
 const ROOT = path.resolve(__dirname, '..');
 const SRC_DIR = path.join(ROOT, 'server', 'scf-sign');
-const ZIP_ENTRIES = ['index.js', 'package.json'];
+// 代码包内容：云函数代码 + 上传网页模板（函数收到 GET 请求时返回该页面，配置在运行时注入）
+const ZIP_ENTRIES = [
+  { name: 'index.js', file: path.join(SRC_DIR, 'index.js') },
+  { name: 'package.json', file: path.join(SRC_DIR, 'package.json') },
+  { name: 'index.html', file: path.join(ROOT, 'index.html') },
+];
 
 const FUNCTION_ENV_KEYS = [
   'COS_SECRET_ID',
@@ -160,9 +165,9 @@ function buildPlan(env) {
 }
 
 function packSource() {
-  const entries = ZIP_ENTRIES.map((name) => ({
-    name,
-    data: fs.readFileSync(path.join(SRC_DIR, name)),
+  const entries = ZIP_ENTRIES.map((entry) => ({
+    name: entry.name,
+    data: fs.readFileSync(entry.file),
   }));
   return createZip(entries);
 }
@@ -262,7 +267,7 @@ async function deploy(env, options) {
       Runtime: plan.runtime,
       Role: plan.role,
       Handler: plan.handler,
-      Description: '扫码上传：为浏览器直传 COS 生成预签名 PUT URL',
+      Description: '扫码上传：提供上传网页 + 为浏览器直传 COS 生成预签名 PUT URL',
       Timeout: plan.timeout,
       Code: { ZipFile: zipBase64 },
       Environment: { Variables: plan.variables },

@@ -17,9 +17,19 @@
  *   URL_EXPIRES        可选，预签名 URL 有效期（秒），默认 600，范围 60~86400
  *   MAX_FILE_SIZE_MB   可选，声明大小上限（MB），默认 200，仅作前置校验
  *   COS_ENDPOINT       可选，覆盖 COS 域名，仅本地 mock 测试用
+ *   SIGN_API_URL       可选，网页里使用的签名服务地址；默认按请求的 Host 头自动生成（即函数 URL 自身）
+ *
+ * 路由：
+ *   GET  / 或 /index.html  返回上传网页（配置由环境变量注入，无需 GitHub Pages）
+ *   POST /                 生成预签名 PUT URL（原有接口）
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const PAGE_MARKER = '<!-- __DEV_OVERRIDE__ -->';
+let cachedPageTemplate = null;
 
 const EXT_WHITELIST = new Set([
   'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'tif', 'tiff',
@@ -86,6 +96,57 @@ function getConfig(env = process.env) {
     passcode: env.UPLOAD_PASSCODE || '',
     urlExpires: clampInt(env.URL_EXPIRES, 60, 86400, 600),
     maxFileSizeMb: clampInt(env.MAX_FILE_SIZE_MB, 1, 5120, 200),
+    publicUrl: String(env.SIGN_API_URL || '').trim(),
+  };
+}
+
+/** 读取上传网页模板：云上在代码包根目录（index.html），仓库里在项目根目录 */
+function loadPageTemplate() {
+  if (cachedPageTemplate !== null) return cachedPageTemplate;
+  const candidates = [
+    path.join(__dirname, 'index.html'),
+    path.join(__dirname, '..', '..', 'index.html'),
+  ];
+  for (const file of candidates) {
+    try {
+      const html = fs.readFileSync(file, 'utf8');
+      if (html.includes(PAGE_MARKER)) {
+        cachedPageTemplate = html;
+        return html;
+      }
+    } catch (e) {
+      // 尝试下一个路径
+    }
+  }
+  cachedPageTemplate = '';
+  return '';
+}
+
+/** 把配置注入网页模板（替换 __DEV_OVERRIDE__ 标记），与 scripts/build-pages.js 的做法一致 */
+function renderPage(template, cfg, host, proto) {
+  let signUrl = cfg.publicUrl;
+  if (!signUrl && host) signUrl = `${proto || 'https'}://${host}`;
+  if (!signUrl) signUrl = '/';
+  const override = {
+    SIGN_API_URL: signUrl,
+    PASSCODE: cfg.passcode || '',
+    MAX_FILE_SIZE_MB: cfg.maxFileSizeMb,
+  };
+  const json = JSON.stringify(override).replace(/</g, '\\u003c');
+  const injection = `<script>Object.assign(window.CONFIG, ${json});</script>`;
+  return template.replace(PAGE_MARKER, () => injection);
+}
+
+function htmlResponse(html) {
+  return {
+    statusCode: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    },
+    body: html,
   };
 }
 
@@ -100,7 +161,7 @@ function resolveCorsOrigin(allowed, requestOrigin) {
 function corsHeaders(origin) {
   const headers = {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'content-type, x-upload-passcode',
     'Access-Control-Max-Age': '600',
   };
@@ -249,7 +310,10 @@ function normalizeEvent(event) {
     bodyText = Buffer.from(bodyText, 'base64').toString('utf8');
   }
   if (typeof bodyText === 'object') bodyText = JSON.stringify(bodyText);
-  return { method: String(method).toUpperCase(), headers, bodyText: String(bodyText) };
+  const rawPath = ev.path || ev.rawPath || (ev.requestContext && ev.requestContext.http && ev.requestContext.http.path) || '/';
+  let reqPath = String(rawPath || '/').split('?')[0];
+  if (!reqPath.startsWith('/')) reqPath = '/' + reqPath;
+  return { method: String(method).toUpperCase(), headers, bodyText: String(bodyText), path: reqPath };
 }
 
 async function main(event, context) {
@@ -261,8 +325,26 @@ async function main(event, context) {
   if (req.method === 'OPTIONS') {
     return { statusCode: 204, headers: corsHeaders(origin), body: '' };
   }
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    if (req.path !== '/' && req.path !== '/index.html') {
+      return jsonResponse(404, { error: '页面不存在' }, origin);
+    }
+    const template = loadPageTemplate();
+    if (!template) {
+      return jsonResponse(
+        500,
+        { error: '云函数代码包缺少 index.html，请用 scripts/deploy-scf.js 重新部署云函数' },
+        origin
+      );
+    }
+    const host = getHeader(req.headers, 'host');
+    const proto = getHeader(req.headers, 'x-forwarded-proto') || 'https';
+    const res = htmlResponse(renderPage(template, cfg, host, proto));
+    if (req.method === 'HEAD') res.body = '';
+    return res;
+  }
   if (req.method !== 'POST') {
-    return jsonResponse(405, { error: '仅支持 POST 请求' }, origin, { Allow: 'POST, OPTIONS' });
+    return jsonResponse(405, { error: '仅支持 GET / POST 请求' }, origin, { Allow: 'GET, POST, OPTIONS' });
   }
 
   let body;
@@ -354,4 +436,7 @@ module.exports = {
   camSafeUrlEncode,
   getConfig,
   resolveCorsOrigin,
+  renderPage,
+  loadPageTemplate,
+  PAGE_MARKER,
 };

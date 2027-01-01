@@ -3,8 +3,9 @@
 这份指南面向第一次用腾讯云 / GitHub 的同学。全程只需要在浏览器里点点点，
 预计 **20~30 分钟** 一次性配置完成；之后每次改代码 push 到 GitHub 就会自动上线。
 
-> 原理一句话：网页放 GitHub Pages，文件存腾讯云 COS，中间的「上传签名」由腾讯云 SCF 云函数完成；
-> GitHub Actions 会在你 push 代码时自动把网页和云函数更新到最新。
+> 原理一句话：上传网页由腾讯云 SCF 云函数直接提供（打开函数 URL 就是网页，国内访问稳定），
+> 文件存腾讯云 COS，上传签名也由同一个云函数完成；GitHub Actions 会在你 push 代码时自动更新。
+> GitHub Pages 只是备用入口，可以不配。
 
 ## 0. 先看：你需要准备的「信息清单」
 
@@ -50,7 +51,7 @@
 
    | 配置项 | 填什么 |
    | --- | --- |
-   | 来源 Origin | `https://<你的GitHub用户名>.github.io`（例：`https://zhangsan.github.io`，**不带仓库名**） |
+   | 来源 Origin | 需要加两条：`https://<你的GitHub用户名>.github.io`（例 `https://zhangsan.github.io`，**不带仓库名**）；以及后面第 6 步拿到的函数 URL 的 Origin（如 `https://xxxxxx.ap-guangzhou.tencentscf.com`）。**用函数 URL 打开网页时，函数 URL 这条是必须的** |
    | 操作 Methods | 勾选 `PUT`、`POST`、`GET`、`HEAD` |
    | Allow-Headers | `*` |
    | Expose-Headers | `ETag` |
@@ -190,23 +191,25 @@
    左上角地域切到你的 `COS_REGION` 所在地域 → 找到 **`scan-upload-sign`** 函数点进去 →
    在函数详情页找到 **「函数 URL」** → 点 **开启公网访问** → 复制生成的地址
    `https://xxxxxx.ap-guangzhou.tencentscf.com` → 这就是信息 **#6**。
+   **这个地址本身就是上传网页**：用浏览器打开它应看到「拍照 / 上传」页面（如果变成下载 html 文件或空白，
+   说明云函数部署的还是旧代码，重新 Run 一次 Deploy SCF）。
 4. 回到 GitHub 仓库 → **Settings → Secrets and variables → Actions → Variables** →
    **New repository variable** → Name `SIGN_API_URL`，Value 粘贴刚才复制的函数 URL。
 
 ---
 
-## 第 7 步：部署网页并验收
+## 第 7 步：验收
 
-1. 仓库 **Actions → 左侧 Deploy Pages → Run workflow** → 等变绿。
-2. 浏览器打开：
-   `https://<你的GitHub用户名>.github.io/<仓库名>/`（例：`https://zhangsan.github.io/scan-upload/`）
-   - 应看到「拍照 / 上传」页面
-   - 应该**没有**黄色警告条（有的话：`SIGN_API_URL` 没填对，或没重新 Run Deploy Pages）
-3. 用手机打开这个网址（或把网址生成二维码后扫码）：
+1. 浏览器直接打开函数 URL（信息 #6，如 `https://xxxxxx.ap-guangzhou.tencentscf.com`）：
+   - 应看到「拍照 / 上传」页面，且**没有**黄色警告条
+   - （可选备用入口）仓库 **Actions → 左侧 Deploy Pages → Run workflow** → 等变绿后，
+     `https://<你的GitHub用户名>.github.io/<仓库名>/` 也能打开同一个页面
+2. 先确认 COS 的 CORS 来源里已经加了函数 URL 的 Origin（第 1 步第 5 小步）
+3. 用手机打开函数 URL（或把函数 URL 生成二维码后扫码）：
    - 点「拍照」拍一张，或「从相册选择」选一张
    - 页面上显示「已上传」和绿色进度条
 4. 回到 COS 控制台 → 你的存储桶 → 文件列表 → `uploads/日期/`，能看到刚才的文件 → 🎉 完成！
-5. 二维码：把第 2 步的网址粘到任意二维码生成工具（如草料二维码）生成图片，打印或保存即可。
+5. 二维码：把函数 URL 粘到任意二维码生成工具（如草料二维码）生成图片，打印或保存即可。
 
 ---
 
@@ -229,10 +232,11 @@
 | Actions 里找不到 Deploy SCF / Deploy Pages | `.github/workflows/` 三个文件没上传成功（隐藏文件夹容易漏），用 GitHub Desktop 重新确认后 push |
 | 页面有黄色警告「尚未配置签名服务」 | Variables 里没填 `SIGN_API_URL`，或填完没重新 Run **Deploy Pages** |
 | 提示「上传口令错误」 | `PASSCODE` 和 `UPLOAD_PASSCODE` 必须同时设置且完全一样；不用口令就两个都删掉，再 Run 两个 workflow |
-| 上传显示失败 / 浏览器控制台有 CORS 报错 | COS 的 CORS 来源写错（必须是 `https://用户名.github.io`，不带仓库名），Methods 要有 `PUT`，Allow-Headers 填 `*` |
+| 上传显示失败 / 浏览器控制台有 CORS 报错 | COS 的 CORS 来源缺少当前网页的 Origin：用函数 URL 打开页面时要加 `https://xxxxxx.ap-guangzhou.tencentscf.com`；用 GitHub Pages 打开时要加 `https://用户名.github.io`（不带仓库名）。Methods 要有 `PUT`，Allow-Headers 填 `*` |
 | 找不到 `scan-upload-sign` 函数 | SCF 控制台左上角地域要切到 `COS_REGION` 对应的地域；或 Deploy SCF 还没成功跑过 |
 | 函数详情里找不到「函数 URL」 | 在函数详情页的「函数管理 / 触发器」区域找「函数 URL」，点开启公网访问 |
-| 手机打不开 `github.io` | 国内网络偶尔不稳定，换个网络重试；长期用可绑定自己的域名 |
+| 手机打不开 `github.io` | 国内网络偶尔不稳定，改用函数 URL 打开页面（二维码也换成函数 URL） |
+| 函数 URL 打开是空白或下载了 html | 云函数部署的不是最新代码（代码包里要有 `index.html`），重新 Run **Deploy SCF** |
 
 ---
 
