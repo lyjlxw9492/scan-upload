@@ -178,6 +178,18 @@ function isNotFoundError(err) {
   );
 }
 
+function describeFailure(fnInfo) {
+  if (!fnInfo) return '';
+  const reasons = Array.isArray(fnInfo.StatusReasons) ? fnInfo.StatusReasons : [];
+  return [
+    fnInfo.StatusDesc,
+    ...reasons.map((r) => `${r.ErrorCode || ''} ${r.ErrorMessage || ''}`.trim()),
+    fnInfo.CodeError ? 'CodeError: ' + fnInfo.CodeError : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
 async function deploy(env, options) {
   const opts = Object.assign({ dryRun: false, log: console.log }, options || {});
   const log = opts.log;
@@ -218,11 +230,28 @@ async function deploy(env, options) {
   });
 
   let exists = true;
+  let existing = null;
   try {
-    await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
+    existing = await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
   } catch (err) {
     if (isNotFoundError(err)) exists = false;
     else throw err;
+  }
+
+  // 之前创建失败留下的异常函数：记录原因，删除后重新创建
+  if (exists && existing && /Failed$/i.test(existing.Status || '')) {
+    const detail = describeFailure(existing);
+    log(`检测到函数处于异常状态 ${existing.Status}${detail ? '（' + detail + '）' : ''}，删除后重新创建…`);
+    await client.DeleteFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        await client.GetFunction({ FunctionName: plan.functionName, Namespace: plan.namespace });
+      } catch (err) {
+        if (isNotFoundError(err)) break;
+      }
+    }
+    exists = false;
   }
 
   if (!exists) {
@@ -269,14 +298,7 @@ async function deploy(env, options) {
   }
 
   if ((status && status !== 'Active') || last.CodeError) {
-    const reasons = Array.isArray(last.StatusReasons) ? last.StatusReasons : [];
-    const detail = [
-      last.StatusDesc,
-      ...reasons.map((r) => `${r.ErrorCode || ''} ${r.ErrorMessage || ''}`.trim()),
-      last.CodeError ? 'CodeError: ' + last.CodeError : '',
-    ]
-      .filter(Boolean)
-      .join('; ');
+    const detail = describeFailure(last);
     throw new Error(`云函数状态异常：${status || '未知'}${detail ? '（' + detail + '）' : ''}`);
   }
 
