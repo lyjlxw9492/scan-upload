@@ -456,6 +456,26 @@
   }
   .scan-reader video { width: 100%; height: auto; display: block; }
   .modal-tip { margin: 10px 2px 2px; font-size: 13px; color: var(--muted); text-align: center; }
+  .scan-modes { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode-btn {
+    flex: 1;
+    min-height: 42px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .mode-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
 </style>
 </head>
 <body>
@@ -508,6 +528,7 @@
       <div class="scan-actions">
         <button id="btnScanPhoto" class="btn btn-secondary" type="button">从照片识别</button>
       </div>
+      <p class="hint">可以直接输入；不支持存入目录的符号（如 / + #）在保存时会自动替换成 _。</p>
       <p id="scanStatus" class="scan-status" hidden></p>
 
       <div class="field-label gap">地点</div>
@@ -585,6 +606,10 @@
       <b>扫描条码 / 二维码</b>
       <button id="scanClose" class="modal-close" type="button">关闭</button>
     </div>
+    <div class="scan-modes" role="tablist" aria-label="扫描类型">
+      <button id="scanModeBarcode" class="mode-btn" data-mode="barcode" type="button">条形码</button>
+      <button id="scanModeQr" class="mode-btn" data-mode="qr" type="button">二维码</button>
+    </div>
     <div id="scanReader" class="scan-reader"></div>
     <p id="scanTip" class="modal-tip">将条码或二维码对准取景框</p>
   </div>
@@ -617,8 +642,6 @@
   var MAX_CONCURRENT = 2;
   var MAX_UNITS = 50;
   var SIGN_URL = String(CFG.SIGN_API_URL || '').trim();
-  // 柜体号允许的字符：中文、字母、数字、下划线、连字符、点、空格、括号
-  var CABINET_RE = /^[\w\u4e00-\u9fff.()（）\- ]{1,40}$/;
 
   var els = {
     configWarn: document.getElementById('configWarn'),
@@ -667,6 +690,8 @@
     scanClose: document.getElementById('scanClose'),
     scanReader: document.getElementById('scanReader'),
     scanTip: document.getElementById('scanTip'),
+    scanModeBarcode: document.getElementById('scanModeBarcode'),
+    scanModeQr: document.getElementById('scanModeQr'),
   };
 
   // ---------- 全局状态 ----------
@@ -678,6 +703,15 @@
 
   // ---------- 工具函数 ----------
   function pad2(n) { return String(n).padStart(2, '0'); }
+
+  // 存入目录时的字符清洗：只保留中文、字母、数字和 . _ - 空格 括号，其余（如 / + #）替换为 _
+  var FOLDER_BAD_RE = /[^\w\u4e00-\u9fff.()（）\- ]/g;
+  function sanitizeFolderSegment(input) {
+    var s = String(input == null ? '' : input).trim().replace(/\s+/g, ' ').replace(FOLDER_BAD_RE, '_');
+    if (!s || /^\.+$/.test(s)) s = '_';
+    if (s.length > 60) s = s.slice(0, 60);
+    return s;
+  }
 
   /** 北京时间日期 YYYYMMDD */
   function beijingDateStr(d) {
@@ -746,7 +780,6 @@
   //  填写上传人姓名（浏览器记住）
   // ============================================================
   var USER_KEY = 'scan-upload-user-name';
-  var NAME_RE = CABINET_RE;
 
   function loadUserName() {
     try { return window.localStorage.getItem(USER_KEY) || ''; } catch (e) { return ''; }
@@ -760,10 +793,6 @@
     var name = els.userNameInput.value.trim();
     if (!name) {
       els.userError.textContent = '请填写你的姓名';
-      return;
-    }
-    if (!NAME_RE.test(name)) {
-      els.userError.textContent = '姓名只能包含中文、字母、数字和 - _ . 空格 括号';
       return;
     }
     els.userError.textContent = '';
@@ -810,7 +839,6 @@
   function readInfo() {
     var cabinet = els.cabinetInput.value.trim();
     if (!cabinet) return { error: '请先填写或扫码获取柜体号' };
-    if (!CABINET_RE.test(cabinet)) return { error: '柜体号只能包含中文、字母、数字和 - _ . 空格 括号' };
     var checked = document.querySelector('input[name="location"]:checked');
     if (!checked) return { error: '请选择地点' };
     return { cabinet: cabinet, location: checked.value };
@@ -847,7 +875,8 @@
     state.cabinet = info.cabinet;
     state.location = info.location;
     state.date = beijingDateStr();
-    state.root = state.userName + '/' + state.cabinet + '-' + state.date + '-' + state.location;
+    state.root = sanitizeFolderSegment(state.userName) + '/' +
+      sanitizeFolderSegment(state.cabinet + '-' + state.date + '-' + state.location);
     fillUnitStep();
     showStep('unit');
   });
@@ -933,13 +962,47 @@
     return scannerLibPromise;
   }
 
-  /** 浏览器原生 BarcodeDetector（支持的设备上用，速度快、无需联网） */
-  function createNativeDetector() {
+  // 扫描类型：条形码（1D）/ 二维码。限制识别格式能明显提高准确率和速度
+  var SCAN_MODES = {
+    barcode: {
+      tip: '将条形码横向放入取景框，保持清晰（可适当拉远一点）',
+      native: ['code_128', 'code_39', 'code_93', 'ean_13', 'ean_8', 'itf', 'codabar', 'upc_a', 'upc_e'],
+      zxFormatNames: ['CODE_128', 'CODE_39', 'CODE_93', 'EAN_13', 'EAN_8', 'ITF', 'CODABAR', 'UPC_A', 'UPC_E'],
+      qrbox: function (vw, vh) {
+        var w = Math.max(200, Math.min(vw * 0.9, 420));
+        var h = Math.max(80, Math.min(vh * 0.45, 180));
+        return { width: Math.floor(w), height: Math.floor(h) };
+      },
+    },
+    qr: {
+      tip: '将二维码对准取景框，保持清晰',
+      native: ['qr_code', 'data_matrix', 'aztec', 'pdf417'],
+      zxFormatNames: ['QR_CODE'],
+      qrbox: function (vw, vh) {
+        var s = Math.max(160, Math.floor(Math.min(vw, vh) * 0.72));
+        return { width: s, height: s };
+      },
+    },
+  };
+  var ALL_NATIVE_FORMATS = ['qr_code', 'code_128', 'code_39', 'code_93', 'ean_13', 'ean_8',
+    'itf', 'codabar', 'upc_a', 'upc_e', 'data_matrix', 'aztec', 'pdf417'];
+  var scanMode = 'barcode';
+
+  function currentScanMode() {
+    return SCAN_MODES[scanMode] || SCAN_MODES.barcode;
+  }
+
+  function updateScanModeButtons() {
+    els.scanModeBarcode.classList.toggle('active', scanMode === 'barcode');
+    els.scanModeQr.classList.toggle('active', scanMode === 'qr');
+  }
+
+  /** 浏览器原生 BarcodeDetector（支持的设备上用，速度快、无需联网）；不传 modeKey 时识别全部格式 */
+  function createNativeDetector(modeKey) {
     if (!('BarcodeDetector' in window)) return Promise.resolve(null);
     try {
       return Promise.resolve(window.BarcodeDetector.getSupportedFormats()).then(function (supported) {
-        var want = ['qr_code', 'code_128', 'code_39', 'code_93', 'ean_13', 'ean_8',
-          'itf', 'codabar', 'upc_a', 'upc_e', 'data_matrix', 'aztec', 'pdf417'];
+        var want = modeKey && SCAN_MODES[modeKey] ? SCAN_MODES[modeKey].native : ALL_NATIVE_FORMATS;
         var formats = want.filter(function (f) { return supported.indexOf(f) >= 0; });
         if (!formats.length) return null;
         return new window.BarcodeDetector({ formats: formats });
@@ -963,26 +1026,26 @@
     }
     var zx = scanState.zx;
     scanState.zx = null;
+    var done = Promise.resolve();
     if (zx) {
       try {
-        zx.stop().then(function () {
+        done = Promise.resolve(zx.stop()).then(function () {
           try { zx.clear(); } catch (e) { /* ignore */ }
-        }, function () { /* ignore */ });
+        }, function () {
+          try { zx.clear(); } catch (e) { /* ignore */ }
+        });
       } catch (e) { /* ignore */ }
     }
     els.scanReader.innerHTML = '';
+    return done;
   }
 
   function applyScannedText(text) {
-    var val = String(text || '').trim();
+    var val = String(text || '').trim().slice(0, 40);
     if (!val) return;
     els.cabinetInput.value = val;
     els.infoError.textContent = '';
-    if (!CABINET_RE.test(val)) {
-      els.infoError.textContent = '识别到「' + val + '」，但含有不允许的字符，请手动修改';
-    } else {
-      setScanStatus('已识别：' + val);
-    }
+    setScanStatus('已识别：' + val);
     vibrate(40);
   }
 
@@ -992,17 +1055,20 @@
     applyScannedText(text);
   }
 
+  function showScanError(err) {
+    if (!scanState.active) return;
+    els.scanReader.innerHTML = '';
+    els.scanTip.textContent = (err && err.message) || '无法打开摄像头';
+  }
+
   function openScanModal() {
     if (scanState.active) return;
     els.scanModal.hidden = false;
+    updateScanModeButtons();
     els.scanReader.innerHTML = '';
     els.scanTip.textContent = '正在打开摄像头…';
     scanState.active = true;
-    startLiveScan().catch(function (err) {
-      if (!scanState.active) return;
-      els.scanReader.innerHTML = '';
-      els.scanTip.textContent = (err && err.message) || '无法打开摄像头';
-    });
+    startLiveScan().catch(showScanError);
   }
 
   function closeScanModal() {
@@ -1010,13 +1076,30 @@
     els.scanModal.hidden = true;
   }
 
+  /** 切换扫描类型（条形码 / 二维码）：如果弹层开着就重启摄像头 */
+  function switchScanMode(mode) {
+    if (!SCAN_MODES[mode] || scanMode === mode) return;
+    scanMode = mode;
+    updateScanModeButtons();
+    if (!els.scanModal.hidden) {
+      stopLiveScan().then(function () {
+        if (els.scanModal.hidden) return;
+        els.scanReader.innerHTML = '';
+        els.scanTip.textContent = '正在打开摄像头…';
+        scanState.active = true;
+        startLiveScan().catch(showScanError);
+      });
+    }
+  }
+
   function startLiveScan() {
-    return createNativeDetector().then(function (detector) {
+    var modeKey = scanMode;
+    return createNativeDetector(modeKey).then(function (detector) {
       if (!scanState.active) return null;
       if (detector) return startNativeLive(detector);
       return loadScannerLib().then(function (Html5Qrcode) {
         if (!scanState.active) return null;
-        return startZxLive(Html5Qrcode);
+        return startZxLive(Html5Qrcode, modeKey);
       });
     });
   }
@@ -1026,7 +1109,11 @@
       return Promise.reject(new Error('当前浏览器不支持调用摄像头，请用「本地照片识别」或手动输入'));
     }
     return navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } },
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
       audio: false,
     }).then(function (stream) {
       if (!scanState.active) {
@@ -1041,7 +1128,7 @@
       video.srcObject = stream;
       els.scanReader.innerHTML = '';
       els.scanReader.appendChild(video);
-      els.scanTip.textContent = '将条码或二维码对准取景框';
+      els.scanTip.textContent = currentScanMode().tip;
       return video.play().then(function () {
         function tick() {
           if (!scanState.active) return;
@@ -1051,7 +1138,7 @@
               onScanSuccess(codes[0].rawValue);
               return;
             }
-            scanState.timer = setTimeout(tick, 180);
+            scanState.timer = setTimeout(tick, 150);
           }).catch(function () {
             if (scanState.active) scanState.timer = setTimeout(tick, 300);
           });
@@ -1063,27 +1150,35 @@
     });
   }
 
-  function startZxLive(Html5Qrcode) {
+  function startZxLive(Html5Qrcode, modeKey) {
+    var mode = SCAN_MODES[modeKey] || currentScanMode();
     return new Promise(function (resolve, reject) {
       els.scanReader.innerHTML = '';
+      var formats = null;
+      try {
+        var enumObj = window.Html5QrcodeSupportedFormats;
+        if (enumObj) {
+          formats = mode.zxFormatNames
+            .map(function (n) { return enumObj[n]; })
+            .filter(function (v) { return v !== undefined; });
+        }
+      } catch (e) {
+        formats = null;
+      }
       var zx;
       try {
-        zx = new Html5Qrcode('scanReader', { verbose: false });
+        var opts = { verbose: false };
+        if (formats && formats.length) opts.formatsToSupport = formats;
+        zx = new Html5Qrcode('scanReader', opts);
       } catch (e) {
         reject(new Error('扫码组件初始化失败'));
         return;
       }
       scanState.zx = zx;
-      els.scanTip.textContent = '将条码或二维码对准取景框';
+      els.scanTip.textContent = mode.tip;
       zx.start(
-        { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: function (vw, vh) {
-            var s = Math.floor(Math.min(vw, vh) * 0.72);
-            return { width: Math.max(120, s), height: Math.max(120, s) };
-          },
-        },
+        { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        { fps: 12, qrbox: mode.qrbox },
         function (decodedText) {
           if (scanState.active) onScanSuccess(decodedText);
         },
@@ -1102,9 +1197,7 @@
     function finish(text) {
       if (text) {
         applyScannedText(text);
-        if (CABINET_RE.test(String(text).trim())) {
-          setScanStatus('已从照片识别：' + String(text).trim());
-        }
+        setScanStatus('已从照片识别：' + String(text).trim().slice(0, 40));
       } else {
         setScanStatus('未在照片中识别到条码或二维码，请换一张更清晰的照片或手动输入', true);
       }
@@ -1146,6 +1239,8 @@
 
   els.btnScanCamera.addEventListener('click', openScanModal);
   els.btnScanPhoto.addEventListener('click', function () { els.photoScanInput.click(); });
+  els.scanModeBarcode.addEventListener('click', function () { switchScanMode('barcode'); });
+  els.scanModeQr.addEventListener('click', function () { switchScanMode('qr'); });
   els.scanClose.addEventListener('click', closeScanModal);
   els.scanMask.addEventListener('click', closeScanModal);
   els.photoScanInput.addEventListener('change', function () {
@@ -1544,6 +1639,7 @@
   if (!SIGN_URL) {
     els.configWarn.hidden = false;
   }
+  updateScanModeButtons();
   els.userNameInput.value = loadUserName();
   if (PAGE_PASSCODE && !gatePassed()) {
     showStep('gate');
