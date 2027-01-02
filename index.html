@@ -1176,15 +1176,25 @@
       }
       scanState.zx = zx;
       els.scanTip.textContent = mode.tip;
+      // 注意：html5-qrcode 要求这个对象只能有 1 个键（facingMode 或 deviceId），
+      // 多传 width/height 会直接报错打不开摄像头，分辨率在启动后用 applyVideoConstraints 设置
       zx.start(
-        { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        { facingMode: 'environment' },
         { fps: 12, qrbox: mode.qrbox },
         function (decodedText) {
           if (scanState.active) onScanSuccess(decodedText);
         },
         function () { /* 每帧未识别到条码时的回调，忽略 */ }
-      ).then(resolve, function () {
+      ).then(function () {
+        // 尽量提高到 1280x720 提升条码识别率（不支持则保持默认分辨率，不影响使用）
+        try {
+          var p = zx.applyVideoConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } });
+          if (p && p.catch) p.catch(function () { /* ignore */ });
+        } catch (e) { /* ignore */ }
+        resolve();
+      }, function (err) {
         scanState.zx = null;
+        console.error('[scan] 摄像头启动失败：', err);
         reject(new Error('无法打开摄像头：请允许相机权限（需 HTTPS 访问），或使用本地照片识别 / 手动输入'));
       });
     });
