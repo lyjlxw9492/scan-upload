@@ -545,6 +545,7 @@
       <button id="btnContinue" class="btn btn-primary" type="button">继续</button>
     </div>
     <input id="photoScanInput" type="file" accept="image/*" hidden>
+    <input id="photoShootInput" type="file" accept="image/*" capture="environment" hidden>
   </section>
 
   <!-- ===================== 第 2 步：柜体单元数 ===================== -->
@@ -612,6 +613,7 @@
     </div>
     <div id="scanReader" class="scan-reader"></div>
     <p id="scanTip" class="modal-tip">将条码或二维码对准取景框</p>
+    <button id="btnScanShoot" class="btn btn-secondary" type="button" style="margin-top: 10px;">拍照识别（更清晰、更准）</button>
   </div>
 </div>
 
@@ -664,6 +666,8 @@
     btnScanPhoto: document.getElementById('btnScanPhoto'),
     scanStatus: document.getElementById('scanStatus'),
     photoScanInput: document.getElementById('photoScanInput'),
+    photoShootInput: document.getElementById('photoShootInput'),
+    btnScanShoot: document.getElementById('btnScanShoot'),
     infoError: document.getElementById('infoError'),
     btnContinue: document.getElementById('btnContinue'),
     infoCabinet: document.getElementById('infoCabinet'),
@@ -979,7 +983,7 @@
       native: ['qr_code', 'data_matrix', 'aztec', 'pdf417'],
       zxFormatNames: ['QR_CODE'],
       qrbox: function (vw, vh) {
-        var s = Math.max(160, Math.floor(Math.min(vw, vh) * 0.72));
+        var s = Math.max(160, Math.floor(Math.min(vw, vh) * 0.85));
         return { width: s, height: s };
       },
     },
@@ -1049,7 +1053,21 @@
     vibrate(40);
   }
 
+  /** 识别结果是否像是乱码（含替换符/控制字符/空白）——实时扫描遇到就丢弃这一帧继续扫 */
+  function isSuspiciousScan(text) {
+    var s = String(text == null ? '' : text);
+    if (!s.trim()) return true;
+    if (s.indexOf('\uFFFD') >= 0) return true;
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(s)) return true;
+    return false;
+  }
+
   function onScanSuccess(text) {
+    if (isSuspiciousScan(text)) {
+      els.scanTip.textContent = '识别结果异常，请稳住手机、让条码/二维码更清晰再试';
+      return;
+    }
     stopLiveScan();
     els.scanModal.hidden = true;
     applyScannedText(text);
@@ -1135,8 +1153,12 @@
           detector.detect(video).then(function (codes) {
             if (!scanState.active) return;
             if (codes && codes.length && codes[0].rawValue) {
-              onScanSuccess(codes[0].rawValue);
-              return;
+              if (isSuspiciousScan(codes[0].rawValue)) {
+                els.scanTip.textContent = '识别结果异常，请稳住手机、让条码/二维码更清晰再试';
+              } else {
+                onScanSuccess(codes[0].rawValue);
+                return;
+              }
             }
             scanState.timer = setTimeout(tick, 150);
           }).catch(function () {
@@ -1180,17 +1202,14 @@
       // 多传 width/height 会直接报错打不开摄像头，分辨率在启动后用 applyVideoConstraints 设置
       zx.start(
         { facingMode: 'environment' },
-        { fps: 12, qrbox: mode.qrbox },
+        { fps: 12, qrbox: mode.qrbox, disableFlip: true },
         function (decodedText) {
           if (scanState.active) onScanSuccess(decodedText);
         },
         function () { /* 每帧未识别到条码时的回调，忽略 */ }
       ).then(function () {
-        // 尽量提高到 1280x720 提升条码识别率（不支持则保持默认分辨率，不影响使用）
-        try {
-          var p = zx.applyVideoConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } });
-          if (p && p.catch) p.catch(function () { /* ignore */ });
-        } catch (e) { /* ignore */ }
+        // 尽量提高分辨率（实时识别效果主要取决于摄像头帧的清晰度；不支持则保持默认，不影响使用）
+        applyBestResolution(zx);
         resolve();
       }, function (err) {
         scanState.zx = null;
@@ -1200,12 +1219,28 @@
     });
   }
 
+  /** 启动后尝试把摄像头调成更高分辨率（依次尝试 1920x1080、1280x720，失败就保持默认） */
+  function applyBestResolution(zx) {
+    function tryConstraints(constraints, next) {
+      try {
+        var p = zx.applyVideoConstraints(constraints);
+        return Promise.resolve(p).catch(function () { return next ? next() : null; });
+      } catch (e) {
+        return next ? Promise.resolve().then(next) : Promise.resolve();
+      }
+    }
+    tryConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 } }, function () {
+      return tryConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } });
+    });
+  }
+
   /** 从本地照片识别条码 / 二维码 */
   function handlePhotoScan(file) {
     if (!file) return;
     setScanStatus('正在识别照片…');
     function finish(text) {
       if (text) {
+        if (!els.scanModal.hidden) closeScanModal();
         applyScannedText(text);
         setScanStatus('已从照片识别：' + String(text).trim().slice(0, 40));
       } else {
@@ -1249,6 +1284,7 @@
 
   els.btnScanCamera.addEventListener('click', openScanModal);
   els.btnScanPhoto.addEventListener('click', function () { els.photoScanInput.click(); });
+  els.btnScanShoot.addEventListener('click', function () { els.photoShootInput.click(); });
   els.scanModeBarcode.addEventListener('click', function () { switchScanMode('barcode'); });
   els.scanModeQr.addEventListener('click', function () { switchScanMode('qr'); });
   els.scanClose.addEventListener('click', closeScanModal);
@@ -1256,6 +1292,10 @@
   els.photoScanInput.addEventListener('change', function () {
     handlePhotoScan(els.photoScanInput.files && els.photoScanInput.files[0]);
     els.photoScanInput.value = '';
+  });
+  els.photoShootInput.addEventListener('change', function () {
+    handlePhotoScan(els.photoShootInput.files && els.photoShootInput.files[0]);
+    els.photoShootInput.value = '';
   });
 
   // ============================================================
